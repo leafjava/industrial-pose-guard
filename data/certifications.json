@@ -1,0 +1,20 @@
+[
+  {
+    "name": "演示候选人",
+    "worker_id": "C042",
+    "exercise": "squats",
+    "exercise_label": "深蹲",
+    "rep_count": 50,
+    "cert_no": "DEMO-CERT-20260807-0001",
+    "issued_at": "2026-08-07 17:30:00"
+  },
+  {
+    "name": "演示候选人",
+    "worker_id": "C043",
+    "exercise": "squats",
+    "exercise_label": "深蹲",
+    "rep_count": 50,
+    "cert_no": "DEMO-CERT-20260807-0002",
+    "issued_at": "2026-08-07 17:52:00"
+  }
+]

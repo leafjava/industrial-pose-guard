@@ -1,0 +1,15 @@
+{
+  "name": "industrial-pose-guard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hackathon harness for Industrial Pose Guard workstation safety monitoring",
+  "scripts": {
+    "install": "node tools/harness.mjs install",
+    "dev": "node tools/harness.mjs dev",
+    "test": "node tools/harness.mjs test",
+    "check": "node tools/harness.mjs check",
+    "demo": "node tools/harness.mjs demo",
+    "usability": "node tools/harness.mjs usability",
+    "dev:real": "node tools/harness.mjs dev-real"
+  }
+}

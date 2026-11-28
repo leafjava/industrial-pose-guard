@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <meta name="theme-color" content="#ffffff">
+ <meta name="description" content="Industrial Pose Guard · 面向工厂流水线的实时姿态安全防护。识别过度弯腰、疑似跌倒、长时间低头静止和安全帽缺失，并留下可审计事件。">
+ <title>Industrial Pose Guard · 高危作业姿态安全防护</title>
+ <link rel="stylesheet" href="/static/design-system.css">
+ <link rel="stylesheet" href="/static/home.css">
+</head>
+<body>
+
+<!-- ══════════════════════════════ NAV ══════════════════════════════ -->
+<header class="nav">
+ <div class="shell nav-inner">
+ <a href="/" class="brand">
+ <span class="brand-mark" aria-hidden="true">
+ <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="12" cy="4.2" r="2.1"/><path d="M12 6.4v7"/><path d="m6.6 9.4 5.4 1.6 5.4-1.6"/><path d="m9 20.5 3-7 3 7"/>
+ </svg>
+ </span>
+ Industrial Pose Guard
+ <span class="brand-sub">高危作业姿态安全防护</span>
+ </a>
+
+ <nav class="nav-links" aria-label="页面导航">
+ <a href="#rules">风险规则</a>
+ <a href="#safety-capability">处理流程</a>
+ <a href="#flow">Agent 编排</a>
+ <a href="#roadmap">落地路径</a>
+ </nav>
+
+ <div class="nav-cta">
+ <a href="/coach" class="btn btn-ghost">姿态矫正</a>
+ <a href="/safety/monitor" class="btn btn-primary">
+ 进入实时监测
+ <svg class="arw" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/></svg>
+ </a>
+ </div>
+ </div>
+</header>
+
+<main>
+
+<!-- ══════════════════════════════ HERO ══════════════════════════════ -->
+<section class="hero">
+ <div class="bg-aurora" aria-hidden="true"></div>
+ <div class="bg-grid" aria-hidden="true"></div>
+
+ <div class="shell hero-inner">
+ <div class="hero-copy">
+ <span class="hero-badge">
+ <span class="dot" aria-hidden="true"></span>
+ 工位安全 Skill · <b>可审计</b>
+ </span>
+
+ <h1>看住每一个<br><em class="grad-text">危险姿态</em></h1>
+
+ <p class="hero-sub">过度弯腰 · 疑似跌倒 · 低头静止 · 安全帽缺失</p>
+
+ <p class="hero-copytext">
+ 面向工厂和流水线的实时姿态安全监控。摄像头看作业姿态，规则引擎判定风险，
+ 语音和文字当场纠正，并把每一次告警写成可追溯的结构化事件。
+ Agent 可以把它编排进班前检查、异常升级和班后复盘。
+ </p>
+
+ <div class="hero-actions">
+ <a href="/safety/monitor" class="btn btn-primary btn-lg">
+ 进入实时监测
+ <svg class="arw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/></svg>
+ </a>
+ <a href="/safety/events" class="btn btn-ghost btn-lg">
+ 查看事件记录
+ <svg class="arw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/></svg>
+ </a>
+ <a href="/coach" class="btn btn-success btn-lg">
+ 标准作业姿态矫正
+ <svg class="arw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/></svg>
+ </a>
+ </div>
+
+ <div class="hero-meta">
+ <span>
+ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>
+ 模型权重本地加载，全程离线推理
+ </span>
+ <span>
+ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>
+ 毫秒级阶段切换与语音纠错
+ </span>
+ <span>
+ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>
+ 告警写入工位事件库，可回放可确认
+ </span>
+ </div>
+ </div>
+
+ <!-- 唯一的深色面：产品实景预览 -->
+ <div class="hero-visual">
+ <div class="hv-chrome">
+ <span class="hv-chip live"><span class="dot" aria-hidden="true"></span>REAL-TIME</span>
+ <span class="hv-chip mono">LINE-A-03</span>
+ <span class="spacer"></span>
+ <span class="hv-chip mono">COCO-17</span>
+ </div>
+
+ <div class="hv-canvas-wrap">
+ <canvas id="heroPose" aria-hidden="true"></canvas>
+ <div class="hv-hud">
+ <div class="hv-hud-top">
+ <div class="hv-count">
+ <span>REPS</span>
+ <strong id="heroReps">0</strong>
+ </div>
+ </div>
+ <div class="hv-cue" id="heroCue" data-tone="good">
+ <i aria-hidden="true"></i>
+ <span id="heroCueText">当前姿态在安全范围内</span>
+ </div>
+ </div>
+ </div>
+
+ <div class="hv-foot">
+ <div class="hv-stat"><b id="heroPhase">准备</b><span>Phase</span></div>
+ <div class="hv-divider" aria-hidden="true"></div>
+ <div class="hv-stat"><b>17 / 17</b><span>Keypoints</span></div>
+ <div class="hv-divider" aria-hidden="true"></div>
+ <div class="hv-stat"><b>6 类</b><span>风险规则</span></div>
+ <div class="hv-divider" aria-hidden="true"></div>
+ <div class="hv-stat"><b>On-device</b><span>Inference</span></div>
+ </div>
+ </div>
+ </div>
+
+ <!-- 真实数据条 -->
+ <div class="shell proof">
+ <div class="proof-inner reveal">
+ <div class="proof-cell">
+ <b><span data-count="6">6</span><i> 类</i></b>
+ <span>弯腰、跌倒、晕倒、低头静止、安全帽、危险区域</span>
+ </div>
+ <div class="proof-cell">
+ <b><span data-count="1">1</span><i> 秒级</i></b>
+ <span>规则带持续时间，单帧晃动不会直接写成告警</span>
+ </div>
+ <div class="proof-cell">
+ <b>SQLite</b>
+ <span>工位、时间、规则、证据和确认状态都留在事件库</span>
+ </div>
+ <div class="proof-cell">
+ <b>Agent</b>
+ <span>JSON 事件可挂到班组提醒、安全员升级和班后复盘</span>
+ </div>
+ </div>
+ </div>
+</section>
+
+<!-- ═══════════════════════ 生命周期：训练 + 沉淀 + 复用 ═══════════════════════ -->
+<section class="section section-alt" id="lifecycle">
+ <div class="shell">
+ <div class="section-head reveal">
+ <span class="eyebrow">
+ <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.3-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.3 6.4L3 16"/><path d="M3 21v-5h5"/></svg>
+ SKILL · SEE → JUDGE → ALERT → AUDIT
+ </span>
+ <h2>Agent 调用一个工位安全 Skill：<br>看见、判定、提醒，并留下可审计事件</h2>
+ <p>
+ 规则、阈值和持续时间按工位配置。警告发给班组，紧急事件升级给现场安全员。
+ 姿态模型可以继续用企业样本微调，但产品主线是安全监控，不是把训练过程本身当作交付。
+ </p>
+ </div>
+
+ <div class="lanes">
+ <!-- 首次调用 -->
+ <div class="lane lane--train reveal">
+ <div class="lane-head">
+ <span class="lane-tag">监控中</span>
+ <h3>看见并判定</h3>
+ <p>摄像头帧进入姿态估计和 PPE 检测，规则按持续时间确认。</p>
+ </div>
+ <div class="lane-steps">
+ <div class="lane-step">
+ <span class="n">01</span>
+ <h4>视频采集</h4>
+ <p>浏览器摄像头、USB 或 RTSP，按工位记录画面来源。</p>
+ </div>
+ <div class="lane-step">
+ <span class="n">02</span>
+ <h4>姿态与 PPE</h4>
+ <p>YOLO Pose 给出人体关键点，安全帽模型核对头部区域。</p>
+ </div>
+ <div class="lane-step">
+ <span class="n">03</span>
+ <h4>规则判断</h4>
+ <p>弯腰、跌倒、危险区域、安全帽、低头静止、疑似晕倒。</p>
+ </div>
+ <div class="lane-step">
+ <span class="n">04</span>
+ <h4>去抖确认</h4>
+ <p>持续时长和冷却时间挡住单帧误报，跟踪丢失后复位。</p>
+ </div>
+ <div class="lane-step">
+ <span class="n">05</span>
+ <h4>写成事件</h4>
+ <p>工位、规则、严重级别、证据和截图写入 SQLite。</p>
+ </div>
+ </div>
+ </div>
+
+ <!-- 资产交接 -->
+ <div class="handoff reveal">
+ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+ <div>
+ <b>审计资产：工位事件 · 规则版本 · 确认状态</b>
+ <span>可查询 · 可确认 · 可按班次复盘 · 规则阈值可按工位调整。</span>
+ </div>
+ </div>
+
+ <!-- 后续调用 -->
+ <div class="lane lane--reuse reveal">
+ <div class="lane-head">
+ <span class="lane-tag">编排</span>
+ <h3>提醒与升级</h3>
+ <p>Agent 读取事件 JSON，按严重级别决定通知谁。</p>
+ </div>
+ <div class="lane-steps">
+ <div class="lane-step">
+ <span class="n">01</span>
+ <h4>读取事件</h4>
+ <p><code>GET /safety/api/events</code> 返回工位上尚未确认的告警。</p>
+ </div>
+ <div class="lane-step">
+ <span class="n">02</span>
+ <h4>警告留在班组</h4>
+ <p>过度弯腰和安全帽缺失播报纠正，不直接停线。</p>
+ </div>
+ <div class="lane-step">
+ <span class="n">03</span>
+ <h4>紧急升级</h4>
+ <p>疑似跌倒和疑似晕倒通知现场安全员，并附上证据。</p>
+ </div>
+ <div class="lane-step">
+ <span class="n">04</span>
+ <h4>人工确认</h4>
+ <p>安全员到场后确认事件，避免告警一直挂在未处理列表。</p>
+ </div>
+ <div class="lane-step">
+ <span class="n">05</span>
+ <h4>班后复盘</h4>
+ <p>按工位汇总规则次数，调整阈值或机位。</p>
+ </div>
+ </div>
+ </div>
+ </div>
+ </div>
+</section>
+
+<!-- ══════════════════════════════ 核心能力 ══════════════════════════════ -->
+<section class="section" id="capability">
+ <div class="shell">
+ <div class="section-head reveal">
+ <span class="eyebrow">CORE CAPABILITIES</span>
+ <h2>一个 Skill 撑起工位安全闭环</h2>
+ </div>
+
+ <div class="feat-grid">
+ <article class="card card-lift feat reveal" style="--reveal-delay:0ms">
+ <span class="feat-icon">
+ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="8" height="8" rx="1.6"/><path d="M4 9h4M4 15h4M16 9h4M16 15h4M9 4v4M15 4v4M9 16v4M15 16v4"/></svg>
+ </span>
+ <h3>实时姿态估计</h3>
+ <p>摄像头帧进入人体关键点估计，计算躯干倾角、头部位置和肢体是否进入危险区域。</p>
+ <span class="chip chip-brand">YOLO Pose</span>
+ </article>
+
+ <article class="card card-lift feat feat--good reveal" style="--reveal-delay:60ms">
+ <span class="feat-icon">
+ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5Z"/></svg>
+ </span>
+ <h3>规则引擎去抖</h3>
+ <p>每条规则有持续时间和冷却时间。弯腰要持续一会儿才提醒，倒地更快升级。</p>
+ <span class="chip chip-good">duration + cooldown</span>
+ </article>
+
+ <article class="card card-lift feat reveal" style="--reveal-delay:120ms">
+ <span class="feat-icon">
+ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.8-1.6 7.4 5.1-2.6 5.1 2.6-1.6-7.4"/></svg>
+ </span>
+ <h3>可审计事件</h3>
+ <p>告警写入 SQLite，包含工位、规则、严重级别、证据和可选截图，安全员可以确认。</p>
+ <span class="chip chip-brand">/safety/api/events</span>
+ </article>
+
+ <article class="card card-lift feat feat--good reveal" style="--reveal-delay:180ms">
+ <span class="feat-icon">
+ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 6.5v11M20 10v4"/></svg>
+ </span>
+ <h3>语音 + 文字纠正</h3>
+ <p>直腿弯腰时提示屈膝、背部挺直；倒地时要求立即检查。话术同时出现在画面和语音里。</p>
+ <span class="chip chip-good">Web Speech</span>
+ </article>
+ </div>
+ </div>
+</section>
+
+<!-- ══════════════════════════════ 真实引擎 ══════════════════════════════ -->
+<section class="section section-alt" id="engine">
+ <div class="shell">
+ <div class="section-head reveal">
+ <span class="eyebrow">REAL ENGINE · GENERAL MODEL + BEST WEIGHT</span>
+ <h2>姿态估计、防护用品检测和规则引擎是分开的</h2>
+ <p>关键点和安全帽检测负责看见，规则引擎负责判定。替换 PPE 模型时，事件字段保持不变。</p>
+ </div>
+
+ <div class="engine">
+ <figure class="matrix-frame reveal" style="margin:0">
+ <ul class="evidence-ledger">
+ <li>
+ <span class="el-k">姿态模型</span>
+ <span class="el-v">RTMPose ONNX，COCO 17 关键点</span>
+ <span class="el-n">39.6 MB</span>
+ </li>
+ <li>
+ <span class="el-k">动作分类</span>
+ <span class="el-v">ST-GCN，48 帧窗口 11 类动作</span>
+ <span class="el-n">700 KB</span>
+ </li>
+ <li>
+ <span class="el-k">训练样本</span>
+ <span class="el-v">MM-Fit 21 名受试者，<code>(8898, 2, 48, 17)</code></span>
+ <span class="el-n">8898</span>
+ </li>
+ <li>
+ <span class="el-k">自动化测试</span>
+ <span class="el-v">页面 / API / 契约 / 几何规则</span>
+ <span class="el-n">23 项</span>
+ </li>
+ <li>
+ <span class="el-k">云端调用</span>
+ <span class="el-v">全部本地推理，权重随仓库提交</span>
+ <span class="el-n">0</span>
+ </li>
+ </ul>
+ <figcaption class="matrix-cap">
+ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+ 离线验证集按窗口随机划分而非按受试者划分，因此会高估泛化能力；我们不把它当作企业现场精度。
+ </figcaption>
+ </figure>
+
+ <div class="engine-list">
+ <div class="engine-item reveal" style="--reveal-delay:0ms">
+ <span class="ei-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2.5 9 4.8-9 4.8-9-4.8 9-4.8Z"/><path d="m3 12 9 4.8 9-4.8"/><path d="m3 16.7 9 4.8 9-4.8"/></svg></span>
+ <div>
+ <h4>成熟通用模型</h4>
+ <p>RTMPose 姿态识别 + ST-GCN 动作分类，权重随仓库提交、本地加载，支持 GPU 实时推理。</p>
+ </div>
+ </div>
+ <div class="engine-item reveal" style="--reveal-delay:60ms">
+ <span class="ei-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V9.5L12 3l8 6.5V20"/><path d="M9.5 20v-6h5v6"/></svg></span>
+ <div>
+ <h4>安全帽检测</h4>
+ <p>独立 PPE 模型核对头部区域。现场颜色或型号变化时，可以换成专用权重，规则接口不变。</p>
+ </div>
+ </div>
+ <div class="engine-item reveal" style="--reveal-delay:120ms">
+ <span class="ei-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><rect x="7.5" y="11" width="3" height="5" rx="0.8"/><rect x="13.5" y="7.5" width="3" height="8.5" rx="0.8"/></svg></span>
+ <div>
+ <h4>真数据</h4>
+ <p>21 人真实采集训练集、8898 个样本窗口 <code>(8898, 2, 48, 17)</code>，权重与训练日志随仓库提交。</p>
+ </div>
+ </div>
+ <div class="engine-item reveal" style="--reveal-delay:180ms">
+ <span class="ei-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.3-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.3 6.4L3 16"/><path d="M3 21v-5h5"/></svg></span>
+ <div>
+ <h4>真闭环</h4>
+ <p>摄像头逐帧 → 关键点与 PPE → 几何规则判定 → 持续时间确认 → 语音告警和 SQLite 事件。</p>
+ </div>
+ </div>
+ </div>
+ </div>
+ </div>
+</section>
+
+<!-- ══════════════════════════════ Agent 编排 ══════════════════════════════ -->
+<section class="section" id="flow">
+ <div class="shell">
+ <div class="section-head reveal">
+ <span class="eyebrow">AGENT ORCHESTRATION · SINGLE SKILL LIFECYCLE</span>
+ <h2>Agent 盯一个工位：<br>警告留在班组，紧急事件升级</h2>
+ </div>
+
+ <div class="flow">
+ <div class="flow-step reveal" style="--reveal-delay:0ms">
+ <span class="marker">1</span>
+ <h4>开始监控工位</h4>
+ </div>
+ <div class="flow-step reveal" style="--reveal-delay:80ms">
+ <span class="marker">2</span>
+ <h4>连续接收告警</h4>
+ <p>每一帧经过姿态和 PPE 检测。规则成立并持续到阈值后，写入事件并播报纠正话术。</p>
+ </div>
+ <div class="flow-step reveal" style="--reveal-delay:160ms">
+ <span class="marker">3</span>
+ <h4>按级别分发</h4>
+ <p>warning 发给班组，例如屈膝搬取、佩戴安全帽。critical 升级给现场安全员，附上倾角或静止证据。</p>
+ </div>
+ <div class="flow-step reveal" style="--reveal-delay:240ms">
+ <span class="marker">4</span>
+ <h4>确认并归档</h4>
+ <p>安全员确认事件。班次结束后按工位查看规则次数，决定是否调整机位或阈值。</p>
+ </div>
+ </div>
+ </div>
+</section>
+
+<!-- ══════════════════════════════ 落地场景 ══════════════════════════════ -->
+<section class="section section-alt" id="roadmap">
+ <div class="shell">
+ <div class="section-head reveal">
+ <span class="eyebrow">TWO-PHASE ROADMAP</span>
+ <h2>先盯住 1 到 2 个搬取工位，再扩到整条线</h2>
+ <p>固定机位跑通告警和班后事件清单，再把紧急事件接到安全员值班流程。</p>
+ </div>
+
+ <div class="phases">
+ <article class="card card-lift phase reveal">
+ <span class="phase-num">Phase 01 · 已实现</span>
+ <h3>单工位实时监测</h3>
+ <p>一个工位同时看弯腰、跌倒、低头静止、安全帽和危险区域，告警口径由配置文件统一。</p>
+ <ul>
+ <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg><span>六类规则带持续时间，避免单帧误报</span></li>
+ <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg><span>语音和文字同时给出可执行纠正</span></li>
+ <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg><span>事件入库，包含工位、规则和证据</span></li>
+ </ul>
+ </article>
+
+ <article class="card card-lift phase phase--two reveal" style="--reveal-delay:80ms">
+ <span class="phase-num">Phase 02 · 同一套规则扩展</span>
+ <h3>多工位与标准作业矫正</h3>
+ <p>紧急事件接到值班流程后，再把重复性动作的姿势检查接到同一摄像头。</p>
+ <ul>
+ <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg><span>critical 事件通知安全员到场确认</span></li>
+ <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg><span>安全帽检测可替换为现场标定的专用模型</span></li>
+ <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg><span>重复性动作的幅度检查留在姿态矫正页</span></li>
+ </ul>
+ </article>
+ </div>
+ </div>
+</section>
+
+<!-- ══════════════════════════════ 流水线高危作业 · 五步闭环 ══════════════════════════════ -->
+<section class="section" id="safety-capability">
+ <div class="shell">
+ <header class="section-head">
+ <span class="eyebrow">处理流程</span>
+ <h2>从画面到告警的五步闭环</h2>
+ <p>视频采集 → 人员 / 姿态 / PPE 检测 → 风险规则判断 → 持续时间与运动量确认 → 语音预警与事件留档</p>
+ </header>
+
+ <div class="lanes">
+ <article class="lane">
+ <div class="lane-head"><span class="lane-tag">01</span><h3>视频采集</h3></div>
+ <ol class="lane-steps">
+ <li class="lane-step"><span>USB / 内置 / RTSP / 视频文件</span></li>
+ <li class="lane-step"><span>断流检测 + 自动重连</span></li>
+ <li class="lane-step"><span>按工位归一化坐标</span></li>
+ </ol>
+ </article>
+ <article class="lane">
+ <div class="lane-head"><span class="lane-tag">02</span><h3>检测 + 跟踪</h3></div>
+ <ol class="lane-steps">
+ <li class="lane-step"><span>YOLO Pose 17 关键点</span></li>
+ <li class="lane-step"><span>ByteTrack 跨帧 ID</span></li>
+ <li class="lane-step"><span>独立 PPE 模型（按帧间隔异步）</span></li>
+ </ol>
+ </article>
+ <article class="lane">
+ <div class="lane-head"><span class="lane-tag">03</span><h3>规则判断</h3></div>
+ <ol class="lane-steps">
+ <li class="lane-step"><span>6 类风险：bend / fall / zone / helmet / drowsy / unconscious</span></li>
+ <li class="lane-step"><span>二维投影几何（多边形 + 角度）</span></li>
+ <li class="lane-step"><span>运动量比较防误报</span></li>
+ </ol>
+ </article>
+ <article class="lane">
+ <div class="lane-head"><span class="lane-tag">04</span><h3>去抖确认</h3></div>
+ <ol class="lane-steps">
+ <li class="lane-step"><span>持续时长门控（duration_seconds）</span></li>
+ <li class="lane-step"><span>同类告警冷却（cooldown_seconds）</span></li>
+ <li class="lane-step"><span>跟踪丢失复位（expire_tracks）</span></li>
+ </ol>
+ </article>
+ <article class="lane">
+ <div class="lane-head"><span class="lane-tag">05</span><h3>语音 + 留档</h3></div>
+ <ol class="lane-steps">
+ <li class="lane-step"><span>macOS say / Linux espeak / Windows SAPI</span></li>
+ <li class="lane-step"><span>队列化异步播报</span></li>
+ <li class="lane-step"><span>SQLite + 可选告警截图</span></li>
+ </ol>
+ </article>
+ </div>
+ </div>
+</section>
+<!-- ══════════════════════════════ 流水线高危作业 · 6 类规则 ══════════════════════════════ -->
+<section class="section" id="rules">
+ <div class="shell">
+ <header class="section-head">
+ <span class="eyebrow">规则引擎</span>
+ <h2>开箱即用的 6 类风险规则</h2>
+ <p>每条规则独立配置阈值 / 持续时长 / 冷却时间 / 严重等级，可由安全员现场校准。</p>
+ </header>
+
+ <div class="feat-grid">
+ <article class="card">
+ <div class="card-title"><span class="ei-icon alert">⚠</span>未佩戴安全头盔</div>
+ <p class="card-desc">检测到人员头部但未在头部附近找到安全帽；或 PPE 模型直接输出 no_helmet 标签。持续 2 秒触发告警，冷却 12 秒。</p>
+ </article>
+ <article class="card">
+ <div class="card-title"><span class="ei-icon alert">⤵</span>过度弯腰</div>
+ <p class="card-desc">躯干轴相对竖直方向夹角 ≥ 42° 持续 1.5 秒，触发搬运姿势告警，提示屈膝并保持背部挺直。</p>
+ </article>
+ <article class="card">
+ <div class="card-title"><span class="ei-icon critical">↓</span>疑似跌倒</div>
+ <p class="card-desc">躯干角度 ≥ 62° 且人员框宽高比 ≥ 1.15 持续 0.8 秒，触发 critical 级告警，提示立即检查。</p>
+ </article>
+ <article class="card">
+ <div class="card-title"><span class="ei-icon warn">☕</span>疑似睡着</div>
+ <p class="card-desc">头部下垂且躯干运动量持续低于阈值 12 秒，触发高风险告警，提醒安全员确认人员状态。</p>
+ </article>
+ <article class="card">
+ <div class="card-title"><span class="ei-icon critical">＋</span>疑似晕倒</div>
+ <p class="card-desc">倒地 + 持续低运动量 3 秒升级为 critical 级告警，提示立即救援；同时向事件中心推送。</p>
+ </article>
+ <article class="card">
+ <div class="card-title"><span class="ei-icon alert">⛔</span>进入危险区域</div>
+ <p class="card-desc">手腕或脚踝关键点进入现场危险区域多边形 0.35 秒，触发撤离提醒，冷却 6 秒。</p>
+ </article>
+ </div>
+ </div>
+</section>
+
+<!-- ══════════════════════════════ CTA ══════════════════════════════ -->
+<section class="shell" style="padding-block: clamp(20px,3vw,40px)">
+ <div class="cta-band reveal">
+ <div class="cta-band-inner">
+ <div>
+ <h2>告警在当下发出，记录在事后还能查</h2>
+ <p>
+ 打开实时监测看六类风险，或先看事件中心如何归档。重复性动作的姿势检查在标准作业姿态矫正。
+ </p>
+ </div>
+ <div class="cta-actions">
+ <a href="/safety/monitor" class="btn btn-primary btn-lg btn-block">
+ 进入实时监测
+ <svg class="arw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/></svg>
+ </a>
+ <a href="/coach" class="btn btn-onDark btn-lg btn-block">
+ 标准作业姿态矫正
+ <svg class="arw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/></svg>
+ </a>
+ </div>
+ </div>
+ </div>
+</section>
+
+</main>
+
+<!-- ══════════════════════════════ FOOTER ══════════════════════════════ -->
+<footer class="foot">
+ <div class="shell foot-inner">
+ <p class="foot-note">
+ <strong>Industrial Pose Guard</strong>（工位安全 Skill：监测、纠正、审计）<br>
+ 本系统不提供医疗诊断。疑似跌倒和疑似晕倒只作为现场升级信号，处置由安全员到场确认。
+ </p>
+ <nav class="foot-links" aria-label="快速入口">
+ <a href="/safety/monitor">实时监测</a>
+ <a href="/safety/events">事件中心</a>
+ <a href="/coach">姿态矫正</a>
+ </nav>
+ </div>
+</footer>
+
+<script src="/static/home.js" defer></script>
+</body>
+</html>
