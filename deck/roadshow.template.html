@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Industrial Pose Guard · 路演</title>
+<style>
+/* ==========================================================================
+   Industrial Pose Guard — 路演稿
+   一次只讲一件事。整页即画面，chrome 只有演讲者开口要的时候才出现。
+   ========================================================================== */
+
+:root{
+  --bg:#eef1f6;
+  --ink-950:#0a0e14;
+  --ink-900:#121820;
+  --ink-800:#212934;
+  --ink-700:#35404f;
+  --ink-600:#4c586b;
+  --ink-500:#66748a;
+  --ink-400:#8a97aa;
+  --ink-300:#b6c1d0;
+  --ink-200:#d5dce6;
+  --ink-100:#eef1f6;
+  --ink-50:#f4f6f9;
+  --surface:#ffffff;
+
+  --line:#e6eaf0;
+  --line-2:#dde3ec;
+
+  --brand:#1668c7;
+  --brand-600:#1255a3;
+  --brand-50:#eef4fc;
+  --brand-100:#d9e6f7;
+
+  --danger:#e23b2e;
+  --danger-600:#c62a20;
+  --danger-50:#fff3f1;
+
+  --warn:#f0a314;
+  --warn-600:#b47400;
+  --warn-50:#fff8e9;
+
+  --safe:#1fb36e;
+  --safe-600:#12875a;
+  --safe-700:#0b6b45;
+  --safe-50:#edfbf4;
+
+  --vp:#0a0e14;
+  --vp-text:#f2f6fb;
+  --vp-text-2:rgba(238,244,252,.68);
+  --zone-danger:#ff3b30;
+  --zone-work:#34c759;
+  --zone-hand:#ffd60a;
+
+  --panel:rgba(16,18,24,.94);
+  --panel-text:#f2f4f8;
+  --panel-dim:#a4abb8;
+  --sel:#2b5cff;
+
+  --ease:cubic-bezier(.32,.72,.28,1);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+
+  --font:"Inter","Inter var",-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,
+         "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Noto Sans SC","Source Han Sans SC",sans-serif;
+  --font-mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Mono",Consolas,monospace;
+
+  color-scheme:light;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;overflow:hidden;background:var(--bg);color:var(--ink-900);
+  font-family:var(--font);font-size:16px;line-height:1.65;letter-spacing:0;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+body.idle{cursor:none}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0}
+ul,ol{list-style:none;padding:0}
+b,strong{font-weight:600}
+button{font:inherit;color:inherit}
+
+/* ── 舞台 ───────────────────────────────────────────────────────────── */
+#stage{position:fixed;inset:0;overflow:hidden}
+#frame{
+  position:absolute;left:50%;top:50%;width:1600px;height:900px;
+  transform:translate(-50%,-50%) scale(var(--s,1));
+  transform-origin:center center;
+  background:var(--surface);
+  box-shadow:0 2px 8px rgba(16,24,32,.06),0 40px 90px -40px rgba(16,24,32,.30);
+  overflow:hidden;
+}
+
+/* ── 一页 ───────────────────────────────────────────────────────────── */
+.slide{
+  position:absolute;inset:0;
+  background:var(--surface);
+  padding:72px 92px 88px;
+  display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;
+}
+.slide.is-active{opacity:1;visibility:visible}
+.slide.center{justify-content:center;padding-bottom:104px}
+.slide.center > .eyebrow{position:absolute;top:72px;left:92px}
+
+.slide.is-active > *{animation:rise .60s var(--ease-out) both}
+.slide.is-active > *:nth-child(1){animation-delay:.02s}
+.slide.is-active > *:nth-child(2){animation-delay:.08s}
+.slide.is-active > *:nth-child(3){animation-delay:.14s}
+.slide.is-active > *:nth-child(4){animation-delay:.20s}
+.slide.is-active > *:nth-child(5){animation-delay:.26s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* 主内容区：吃掉剩余高度并垂直居中，保证每页节奏一致 */
+.fill{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-bottom:104px}
+.fill.top{justify-content:flex-start}
+
+/* ── 通用排版 ───────────────────────────────────────────────────────── */
+.eyebrow{
+  display:inline-flex;align-items:center;gap:10px;align-self:flex-start;
+  font-size:13px;font-weight:600;letter-spacing:.1em;color:var(--ink-400);
+}
+.eyebrow::before{content:"";width:22px;height:1px;background:var(--ink-300)}
+h1.display{font-size:74px;font-weight:600;line-height:1.14;letter-spacing:-.02em;color:var(--ink-900)}
+h2.title{font-size:50px;font-weight:600;line-height:1.2;color:var(--ink-900)}
+h2.title.sm{font-size:43px}
+.lede{font-size:22px;line-height:1.62;color:var(--ink-500);max-width:48ch}
+.body{font-size:18px;line-height:1.75;color:var(--ink-600)}
+.hint{font-size:14px;color:var(--ink-400);letter-spacing:.02em}
+.spacer{flex:1}
+.rule{height:1px;background:var(--line);width:100%}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:44px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+
+/* 底部一句话 */
+.take{
+  position:absolute;left:92px;right:92px;bottom:86px;
+  display:flex;align-items:center;gap:14px;font-size:19px;color:var(--ink-700);
+  border-top:1px solid var(--line);padding-top:20px;
+}
+.take[style]{border-top:0;padding-top:0}
+.take i{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
+.take b{color:var(--ink-900)}
+
+/* ── 卡片 ───────────────────────────────────────────────────────────── */
+.card{
+  background:var(--surface);border:1px solid var(--line);border-radius:16px;
+  padding:30px 32px;display:flex;flex-direction:column;gap:11px;
+}
+.card.soft{background:var(--ink-50);border-color:transparent}
+.card .k{font-size:13px;font-weight:600;letter-spacing:.08em;color:var(--ink-400)}
+.card h3{font-size:23px;font-weight:600;color:var(--ink-900);line-height:1.38}
+.card p{font-size:17px;line-height:1.78;color:var(--ink-500)}
+.card .mark{
+  width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+  background:var(--ink-50);color:var(--ink-400);font-size:17px;font-weight:600;margin-bottom:4px;
+}
+.card.is-bad .mark{background:var(--danger-50);color:var(--danger-600)}
+.card.is-good .mark{background:var(--safe-50);color:var(--safe-700)}
+
+/* ── 暗页 ───────────────────────────────────────────────────────────── */
+.slide.dark{background:var(--vp);color:var(--vp-text)}
+.slide.dark h1.display,.slide.dark h2.title{color:#fff}
+.slide.dark .lede{color:var(--vp-text-2)}
+.slide.dark .eyebrow{color:rgba(242,246,251,.5)}
+.slide.dark .eyebrow::before{background:rgba(242,246,251,.28)}
+
+/* 封面：左文右产品 */
+.cover-grid{display:grid;grid-template-columns:minmax(0,1fr) 520px;gap:64px;align-items:center}
+.cover-shot{width:100%;height:auto;display:block}
+
+/* ── 现场链路图 ─────────────────────────────────────────────────────── */
+.flow{display:flex;align-items:stretch;min-height:330px}
+.flow .node{
+  flex:0 0 244px;border:1px solid var(--line);border-radius:16px;background:var(--surface);
+  padding:24px 22px;display:flex;flex-direction:column;gap:7px;
+}
+.flow .node.dark{background:var(--vp);border-color:rgba(255,255,255,.08);color:var(--vp-text);flex:1 1 auto;padding:28px 30px}
+.flow .node .ic{width:36px;height:36px;color:var(--ink-700);margin-bottom:8px}
+.flow .node.dark .ic{color:#fff}
+.flow .node h4{font-size:19px;font-weight:600}
+.flow .node p{font-size:15.5px;line-height:1.68;color:var(--ink-500)}
+.flow .node.dark p{font-size:16.5px;line-height:1.7;color:var(--vp-text-2)}
+.flow .link{flex:1 1 auto;display:grid;place-items:center;position:relative;min-width:70px}
+.flow .link i{display:block;height:1px;background:var(--ink-200);width:100%}
+.flow .link i::after{
+  content:"";position:absolute;right:0;top:50%;width:7px;height:7px;
+  border-top:1px solid var(--ink-300);border-right:1px solid var(--ink-300);
+  transform:translateY(-50%) rotate(45deg);
+}
+.flow .link em{
+  position:absolute;top:-26px;left:50%;transform:translateX(-50%);
+  font-style:normal;font-size:12.5px;letter-spacing:.08em;color:var(--ink-400);white-space:nowrap;
+}
+
+/* 三个角色 */
+.roles{position:absolute;left:92px;right:92px;bottom:86px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px;border-top:1px solid var(--line);padding-top:22px}
+.roles .r{display:flex;flex-direction:column;gap:5px}
+.roles .r b{font-size:17px;font-weight:600;color:var(--ink-900)}
+.roles .r span{font-size:15px;color:var(--ink-500);line-height:1.6}
+
+/* ── 截图 ───────────────────────────────────────────────────────────── */
+.shot{
+  border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);
+  box-shadow:0 2px 6px rgba(16,24,32,.05),0 26px 54px -26px rgba(16,24,32,.28);
+}
+.shot img{display:block;width:100%;height:auto}
+
+/* ── 标注列表 ───────────────────────────────────────────────────────── */
+.annot{display:flex;flex-direction:column;gap:26px}
+.annot .row{display:grid;grid-template-columns:12px 1fr;gap:15px;align-items:start}
+.annot .dot{width:10px;height:10px;border-radius:3px;margin-top:8px}
+.annot .row h4{font-size:19px;font-weight:600;color:var(--ink-900);margin-bottom:4px}
+.annot .row p{font-size:15.5px;line-height:1.7;color:var(--ink-500)}
+
+/* ── 话术表 ─────────────────────────────────────────────────────────── */
+.script{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.script .item{
+  display:grid;grid-template-columns:210px 1fr;gap:32px;align-items:center;
+  padding:17px 4px;border-bottom:1px solid var(--line);
+}
+.script .item:last-child{border-bottom:0}
+.script .what{font-size:16.5px;color:var(--ink-600);font-weight:500}
+.script .say{font-size:20px;font-weight:500;color:var(--ink-900);position:relative;padding-left:20px}
+.script .say::before{
+  content:"";position:absolute;left:0;top:.28em;bottom:.28em;width:3px;border-radius:2px;background:var(--warn);
+}
+
+/* ── 互斥链 ─────────────────────────────────────────────────────────── */
+.chain{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.chain .c{
+  display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 15px;
+  border-radius:9px;background:var(--surface);border:1px solid var(--line);
+  font-size:15px;font-weight:500;color:var(--ink-700);white-space:nowrap;
+}
+.chain .c.first{border-color:var(--brand-100);background:var(--brand-50);color:var(--brand-600)}
+.chain .s{color:var(--ink-300);font-size:15px}
+
+/* ── 规则列 ─────────────────────────────────────────────────────────── */
+.rulecol{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.rulecol li{
+  display:flex;align-items:baseline;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);
+  font-size:16.5px;color:var(--ink-700);
+}
+.rulecol li b{font-weight:600;color:var(--ink-900)}
+.rulecol li i{font-style:normal;font-size:11.5px;font-weight:700;color:var(--brand);letter-spacing:.06em;min-width:34px}
+.rulecol.head .t{font-size:19px;font-weight:600;color:var(--ink-900);margin-bottom:4px}
+.rulecol.head .n{font-size:13px;color:var(--ink-400);margin-bottom:12px}
+
+/* ── 步骤条 ─────────────────────────────────────────────────────────── */
+.steps{display:grid;grid-template-columns:repeat(7,1fr);gap:13px}
+.step{
+  border:1px solid var(--line);border-radius:14px;padding:22px 18px;background:var(--surface);
+  display:flex;flex-direction:column;gap:9px;
+}
+.step .n{
+  width:27px;height:27px;border-radius:8px;background:var(--ink-900);color:#fff;
+  display:grid;place-items:center;font-size:13px;font-weight:600;
+}
+.step h4{font-size:17px;font-weight:600;color:var(--ink-900);line-height:1.35}
+.step p{font-size:13px;line-height:1.55;color:var(--ink-400)}
+.step .say{
+  margin-top:auto;padding-top:14px;border-top:1px solid var(--line);
+  font-size:13.5px;line-height:1.55;color:var(--ink-700);
+}
+.step .say::before{
+  content:"";display:block;width:3px;height:14px;border-radius:2px;background:var(--warn);margin-bottom:7px;
+}
+
+/* ── 页脚 chrome ────────────────────────────────────────────────────── */
+.chrome{
+  position:absolute;left:92px;right:92px;bottom:34px;
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:12.5px;color:var(--ink-400);letter-spacing:.04em;
+}
+.chrome .mark{display:inline-flex;align-items:center;gap:8px}
+.chrome .mark i{width:7px;height:7px;border-radius:2px;background:var(--brand)}
+.chrome .num{font-variant-numeric:tabular-nums;font-family:var(--font-mono);font-size:11.5px}
+.slide.dark .chrome{color:rgba(242,246,251,.4)}
+.slide.dark .chrome .mark i{background:#fff}
+.progress{position:absolute;left:0;bottom:0;height:2px;background:var(--brand);transition:width .38s var(--ease)}
+.slide.dark .progress{background:#fff}
+
+/* 封面 / 尾页自己的落款 */
+.footrow{
+  position:absolute;left:92px;right:92px;bottom:44px;
+  display:flex;justify-content:space-between;align-items:flex-end;
+  font-size:13.5px;color:rgba(242,246,251,.5);letter-spacing:.04em;
+}
+
+/* ── 演讲者 chrome（默认隐藏） ───────────────────────────────────────── */
+#ui{position:fixed;inset:0;pointer-events:none;z-index:20}
+#ui>*{pointer-events:auto}
+.notes{
+  position:absolute;left:0;right:0;bottom:0;padding:20px 28px;
+  background:var(--panel);color:var(--panel-text);
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 36px;align-items:start;
+  transform:translateY(101%);transition:transform .28s var(--ease);
+}
+body.notes-on .notes{transform:none}
+.notes p{margin:0;max-width:74ch;font-size:16.5px;line-height:1.68;white-space:pre-line;color:var(--panel-text)}
+.notes .meta{color:var(--panel-dim);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:13px}
+.over{
+  position:absolute;inset:0;background:rgba(10,12,17,.97);overflow:auto;
+  padding:40px 40px 56px;display:none;grid-template-columns:repeat(auto-fill,264px);gap:22px;align-content:start;
+}
+body.over-on .over{display:grid}
+.over button{all:unset;cursor:pointer;display:grid;gap:8px}
+.over .th{width:264px;height:148px;background:#1c1f27;overflow:hidden;position:relative;outline:2px solid transparent;outline-offset:3px}
+.over .th .thumb-slide{
+  position:absolute;left:0;top:0;width:1600px;height:900px;
+  opacity:1;visibility:visible;transform-origin:top left;
+}
+.over button:hover .th,.over button:focus-visible .th{outline-color:var(--sel)}
+.over button[aria-current=true] .th{outline-color:var(--sel)}
+.over span{color:var(--panel-dim);font-size:13px}
+.help{
+  position:absolute;right:26px;bottom:26px;background:var(--panel);color:var(--panel-text);
+  padding:20px 24px;display:none;grid-template-columns:auto auto;gap:6px 22px;max-width:calc(100vw - 52px);
+  border-radius:10px;
+}
+body.help-on .help{display:grid}
+.help b{font-weight:500}
+.help span{color:var(--panel-dim)}
+.toast{
+  position:absolute;left:50%;bottom:40px;transform:translateX(-50%);
+  background:var(--panel);color:var(--panel-text);padding:9px 18px;font-size:13.5px;border-radius:8px;
+  opacity:0;transition:opacity .32s;white-space:nowrap;
+}
+.toast.on{opacity:1}
+.hintbar{position:absolute;left:26px;bottom:26px;color:rgba(255,255,255,.34);font-size:12.5px;opacity:0;transition:opacity .3s}
+
+@media (prefers-reduced-motion: reduce){
+  .slide.is-active > *{animation:none}
+  .progress,.notes,.toast{transition:none}
+}
+@media print{
+  html,body{overflow:visible;height:auto;background:#fff}
+  #stage{position:static}
+  #frame{position:static;transform:none;width:1600px;height:auto;box-shadow:none}
+  .slide{position:relative;width:1600px;height:900px;opacity:1 !important;visibility:visible !important;page-break-after:always}
+  .slide.is-active > *{animation:none}
+  #ui,.hintbar{display:none}
+  @page{size:1600px 900px;margin:0}
+}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="frame">
+
+    <!-- ══ 01 封面 ══════════════════════════════════════════════════════ -->
+    <section class="slide dark center no-chrome" data-title="封面"
+      data-notes="开场不要讲技术。先说一句话：现场只放一台摄像头、一只喇叭，危险动作当场喊出来。
+全场只讲一个故事：不懂模型的小厂老板，怎么靠这一套守住产线。">
+      <div class="eyebrow">工业现场 AI · 视觉 + 语音双链路</div>
+      <div class="cover-grid">
+        <div>
+          <h1 class="display">一台摄像头，一只喇叭<br>把危险<span style="color:#ffd60a">当场喊出来</span></h1>
+          <div style="height:30px"></div>
+          <p class="lede">小厂老板不懂算法、不配规则、不训练模型。他只要确认两件事：<br>
+            工位上有没有人在干危险动作，喇叭有没有当场喊出来。</p>
+        </div>
+        <svg class="cover-shot" viewBox="0 0 560 380" aria-label="工位实时画面：红框危险区、绿框作业区、黄框双手操作位，以及正在播报的提示条">
+          <defs>
+            <style>
+              .cf{font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans SC",sans-serif}
+            </style>
+          </defs>
+          <rect x="0" y="0" width="560" height="380" rx="16" fill="#0d131c"/>
+          <!-- 作业区（绿） -->
+          <rect x="150" y="95" width="200" height="250" fill="rgba(52,199,89,.10)" stroke="#34c759" stroke-width="2"/>
+          <!-- 危险区（红） -->
+          <rect x="420" y="40" width="105" height="300" fill="rgba(255,59,48,.10)" stroke="#ff3b30" stroke-width="2"/>
+          <!-- 双手操作位（黄） -->
+          <rect x="185" y="185" width="55" height="48" fill="rgba(255,214,10,.10)" stroke="#ffd60a" stroke-width="2" stroke-dasharray="6 4"/>
+          <rect x="270" y="185" width="55" height="48" fill="rgba(255,214,10,.10)" stroke="#ffd60a" stroke-width="2" stroke-dasharray="6 4"/>
+          <!-- 区域标签 -->
+          <rect x="150" y="95" width="46" height="20" rx="4" fill="#34c759"/>
+          <text class="cf" x="156" y="109" font-size="12" font-weight="600" fill="#0a0e14">作业区</text>
+          <rect x="420" y="40" width="46" height="20" rx="4" fill="#ff3b30"/>
+          <text class="cf" x="426" y="54" font-size="12" font-weight="600" fill="#0a0e14">危险区</text>
+          <rect x="185" y="185" width="55" height="20" rx="4" fill="#ffd60a"/>
+          <text class="cf" x="191" y="199" font-size="11" font-weight="600" fill="#0a0e14">操作位</text>
+          <rect x="270" y="185" width="55" height="20" rx="4" fill="#ffd60a"/>
+          <text class="cf" x="276" y="199" font-size="11" font-weight="600" fill="#0a0e14">操作位</text>
+          <!-- 人体骨架 -->
+          <g stroke="#f2f6fb" stroke-width="3.4" stroke-linecap="round" fill="none" opacity=".92">
+            <circle cx="252" cy="88" r="17"/>
+            <path d="M252 105V225"/>
+            <path d="M225 120 L205 175 L212 205"/>
+            <path d="M280 120 L300 175 L292 205"/>
+            <path d="M252 225 L232 285 L224 300"/>
+            <path d="M252 225 L272 285 L280 300"/>
+          </g>
+          <g fill="#ffd60a">
+            <circle cx="212" cy="205" r="5.5"/><circle cx="292" cy="205" r="5.5"/>
+          </g>
+          <g fill="#34c759">
+            <circle cx="225" cy="120" r="4"/><circle cx="280" cy="120" r="4"/>
+            <circle cx="252" cy="225" r="4"/>
+          </g>
+          <!-- 正在播报条 -->
+          <rect x="104" y="316" width="352" height="46" rx="10" fill="rgba(8,12,18,.86)" stroke="rgba(255,255,255,.16)"/>
+          <rect x="104" y="316" width="4" height="46" rx="2" fill="#f0a314"/>
+          <g stroke="#f0a314" stroke-width="2" fill="none" stroke-linecap="round">
+            <path d="M126 332h4l6-5v18l-6-5h-4z"/>
+            <path d="M141 332a6 6 0 0 1 0 8"/>
+            <path d="M146 329a10 10 0 0 1 0 14"/>
+          </g>
+          <text class="cf" x="158" y="344" font-size="15" font-weight="600" fill="#f2f6fb">正在播报</text>
+          <text class="cf" x="228" y="344" font-size="14" fill="rgba(238,244,252,.68)">请把双手放回工位</text>
+        </svg>
+      </div>
+      <div class="footrow">
+        <span>Industrial Pose Guard · 流水线高危作业</span>
+        <span>网易智企帝王蟹黑客松（衢州站）· D 赛道</span>
+      </div>
+    </section>
+
+    <!-- ══ 02 事故的 40 分钟 ══════════════════════════════════════════════ -->
+    <section class="slide" data-title="出事的那 40 分钟"
+      data-notes="这一页建立痛点。三个「没有人」：没有人盯着、没有人敢下判断、没有人一直在。
+数字别讲太死，重点是那个时间差。">
+      <div class="eyebrow">现状</div>
+      <div style="height:20px"></div>
+      <h2 class="title">出事的那 40 分钟，没有人听见</h2>
+      <div class="fill">
+        <div class="grid-3">
+          <article class="card is-bad">
+            <div class="mark">01</div>
+            <h3>监控只负责录像</h3>
+            <p>画面录下了，但事故是几小时后有人路过才发现的。<b>所有安全系统都在事后工作。</b></p>
+          </article>
+          <article class="card is-bad">
+            <div class="mark">02</div>
+            <h3>老板看得懂画面，但判断不了</h3>
+            <p>弯腰多少度算危险？手伸进红框算不算越界？<b>这个阈值没人会配，也没人有依据。</b></p>
+          </article>
+          <article class="card is-bad">
+            <div class="mark">03</div>
+            <h3>小厂养不起专职安全员</h3>
+            <p>巡检两小时一次。<b>中间那段时间，全靠运气。</b></p>
+          </article>
+        </div>
+        <div class="take">
+          <i style="background:var(--danger)"></i>
+          <span>该拦的动作，没有被拦下。</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 03 不是缺摄像头 ═══════════════════════════════════════════════ -->
+    <section class="slide" data-title="不是缺摄像头"
+      data-notes="承上启下。这一页把「为什么别人做不了、我们为什么能做」立起来。
+落点：我们卖的不是模型，是那句话。">
+      <div class="eyebrow">问题</div>
+      <div style="height:20px"></div>
+      <h2 class="title">不是缺摄像头，是缺<span style="color:var(--danger)">「当场有人喊」</span></h2>
+      <div class="fill">
+        <div class="grid-3">
+          <article class="card is-bad">
+            <div class="mark">×</div>
+            <h3>监控录像 ≠ 有人盯着</h3>
+            <p>录像解决的是「事后复盘」，解决不了「当场拦住」。</p>
+          </article>
+          <article class="card is-bad">
+            <div class="mark">×</div>
+            <h3>通用视觉模型 ≠ 知道什么算危险</h3>
+            <p>模型只输出「这是一个人」。<b>把「人」翻译成「危险动作」，需要业务规则。</b></p>
+          </article>
+          <article class="card is-bad">
+            <div class="mark">×</div>
+            <h3>卖算法 ≠ 老板用得了</h3>
+            <p>装完不会用、不敢信、没人维护。<b>最后就变成一个没人看的监控屏。</b></p>
+          </article>
+        </div>
+        <div class="take" style="border-top:0;padding-top:0">
+          <span style="border-left:3px solid var(--brand);padding-left:22px;font-size:25px;font-weight:600;color:var(--ink-900);line-height:1.45">
+            所以我们卖的不是模型，是<span style="color:var(--brand)">「当场那一句正确的话」</span>。
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 04 现场只放两样东西 ═══════════════════════════════════════════ -->
+    <section class="slide" data-title="现场只放两样东西"
+      data-notes="这是全场最重要的一页，讲慢一点。
+强调：模型、规则、判定全在我们这边；现场那一侧只有老板的摄像头和喇叭。
+评委问「云在哪里」——演示机就是服务器。">
+      <div class="eyebrow">我们的答案</div>
+      <div style="height:20px"></div>
+      <h2 class="title">现场只放两样东西</h2>
+      <div class="fill">
+        <div class="flow">
+          <div class="node">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h7A2.5 2.5 0 0 1 15 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 15.5Z"/><path d="m15 10.5 5-3v9l-5-3Z"/></svg>
+            <h4>摄像头</h4>
+            <p>老板的监控。只送画面，不接管视频流。</p>
+            <p style="margin-top:auto;color:var(--ink-400)">装上 · 通电</p>
+          </div>
+          <div class="link"><em>画面</em><i></i></div>
+          <div class="node dark">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.6"/><rect x="3" y="14" width="18" height="6" rx="1.6"/><path d="M7 7h.01M7 17h.01"/></svg>
+            <h4>我们的服务器：模型 · 规则 · 判定 · 留痕</h4>
+            <p>姿态识别、安全帽识别、14 类规则、播报话术、事件留档，全部在本地推理。<br>
+               换工位、按机位标定、升级规则，都是我们的事。</p>
+            <p style="margin-top:auto;color:#ffd60a"><b style="color:#fff">老板不需要碰任何配置。</b></p>
+          </div>
+          <div class="link"><em>那一句</em><i></i></div>
+          <div class="node">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z"/><path d="M15.6 9.4a4 4 0 0 1 0 5.2"/><path d="M18.2 7a7.6 7.6 0 0 1 0 10"/></svg>
+            <h4>喇叭</h4>
+            <p>老板的播音设备。只播我们返回的那一句话。</p>
+            <p style="margin-top:auto;color:var(--ink-400)">通电 · 选工位</p>
+          </div>
+        </div>
+        <div class="roles">
+          <div class="r"><b>老板</b><span>一台摄像头、一只喇叭，装上、通电、选工位</span></div>
+          <div class="r"><b>我们</b><span>模型、规则、话术、事件记录，一并负责</span></div>
+          <div class="r"><b>工人</b><span>听到纠正，当场改姿势</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 05 老板看到的这一屏 ═══════════════════════════════════════════ -->
+    <section class="slide" data-title="老板看到的就是这一屏"
+      data-notes="现场直接开 /safety/monitor 给评委看。
+讲三件事：结果带（状态+工位+告警短句+计数）、画面上的三色框、底部「正在播报」。
+强调屏幕上没有一个阈值、没有一次推理耗时。">
+      <div class="eyebrow">产品</div>
+      <div style="height:16px"></div>
+      <h2 class="title sm">老板看到的就是这一屏</h2>
+      <div class="fill">
+        <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:46px;align-items:center">
+          <figure class="shot">
+            <img src="__IMG_MONITOR__" alt="实时监测工作台：结果带、危险区/作业区/双手操作位三个框、正在播报条">
+          </figure>
+          <div class="annot">
+            <div class="row">
+              <span class="dot" style="background:var(--danger)"></span>
+              <div>
+                <h4>一眼看到结果</h4>
+                <p>工位名、当前告警短句、告警计数，就这三样。<b>没有阈值，没有权重，没有推理耗时。</b></p>
+              </div>
+            </div>
+            <div class="row">
+              <span class="dot" style="background:var(--safe)"></span>
+              <div>
+                <h4>画面上画出三个区域</h4>
+                <p><span style="color:var(--zone-danger);font-weight:600">红</span> 危险区 ·
+                   <span style="color:var(--zone-work);font-weight:600">绿</span> 作业区 ·
+                   <span style="color:var(--zone-hand);font-weight:600">黄</span> 双手操作位。<br>框和后台判定读的是同一份坐标。</p>
+              </div>
+            </div>
+            <div class="row">
+              <span class="dot" style="background:var(--warn)"></span>
+              <div>
+                <h4>「正在播报」看得见</h4>
+                <p>喇叭在喊的时候，底部出现喇叭图标、正在喊的原句和音频电平条——<b>老板确认「喊出来了」不用靠猜。</b></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 06 14 类风险 ══════════════════════════════════════════════════ -->
+    <section class="slide" data-title="14 类风险，三个维度"
+      data-notes="不要逐条念。讲三个维度：姿势与身体、手部与作业、在岗与防护。
+落点：这些规则和话术全在我们这边的配置里，老板不需要知道它们长什么样。
+新增的八条是本次的主要增量。">
+      <div class="eyebrow">能力</div>
+      <div style="height:16px"></div>
+      <h2 class="title sm">14 类风险，三个维度</h2>
+      <div class="fill">
+        <p class="body" style="font-size:17px;margin-bottom:26px">六条已有的看身体状态，八条新增看手和作业纪律——<b style="color:var(--ink-900)">这是本次的主要增量</b>。</p>
+        <div class="grid-3">
+          <div>
+            <div class="t" style="font-size:19px;font-weight:600;color:var(--ink-900);margin-bottom:3px">姿势与身体</div>
+            <div class="n" style="font-size:13px;color:var(--ink-400);margin-bottom:12px">6 条 · 危险动作与人体状态</div>
+            <ul class="rulecol">
+              <li><i></i><b>过度弯腰</b></li>
+              <li><i></i><b>疑似跌倒</b></li>
+              <li><i></i><b>疑似晕倒</b></li>
+              <li><i></i><b>疑似睡着</b></li>
+              <li><i>NEW</i><b>单脚离地</b></li>
+            </ul>
+          </div>
+          <div>
+            <div class="t" style="font-size:19px;font-weight:600;color:var(--ink-900);margin-bottom:3px">手部与作业</div>
+            <div class="n" style="font-size:13px;color:var(--ink-400);margin-bottom:12px">6 条 · 手该在哪儿、有没有在干活</div>
+            <ul class="rulecol">
+              <li><i>NEW</i><b>双手离开作业区</b></li>
+              <li><i>NEW</i><b>双手动作停止</b></li>
+              <li><i>NEW</i><b>单手脱离操作位</b></li>
+              <li><i>NEW</i><b>手贴近头部</b></li>
+              <li><i>NEW</i><b>手臂伸入上方</b></li>
+              <li><i>NEW</i><b>视线离开工位</b></li>
+            </ul>
+          </div>
+          <div>
+            <div class="t" style="font-size:19px;font-weight:600;color:var(--ink-900);margin-bottom:3px">在岗与防护</div>
+            <div class="n" style="font-size:13px;color:var(--ink-400);margin-bottom:12px">4 条 · 人和区域</div>
+            <ul class="rulecol">
+              <li><i></i><b>未佩戴安全头盔</b></li>
+              <li><i></i><b>进入危险区域</b><span style="color:var(--ink-400);font-size:13.5px">（手 / 脚分开说）</span></li>
+              <li><i>NEW</i><b>人员离开工位</b></li>
+              <li><i>NEW</i><b>视线离开工位</b></li>
+            </ul>
+          </div>
+        </div>
+        <div class="take">
+          <i></i>
+          <span>规则、阈值、话术、严重级别全在配置里；<b>这些是我们的事，不是老板的事。</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 07 喊出来的那句话 ═════════════════════════════════════════════ -->
+    <section class="slide" data-title="喇叭里喊出来的话"
+      data-notes="这一页要念出来。让评委听见这些句子。
+重点对比：别家说「检测到异常」，我们说「请屈膝并保持背部挺直」。
+对外口径：不写「抓偷懒」，写「作业节拍中断」「双手离开操作位」。">
+      <div class="eyebrow">话术</div>
+      <div style="height:16px"></div>
+      <h2 class="title sm">喇叭里喊出来的，是工人<span style="color:var(--brand)">当场就能改</span>的一句话</h2>
+      <div class="fill">
+        <div class="script">
+          <div class="item"><span class="what">直腿弯腰搬料</span><span class="say">请注意，搬运姿势不规范，请屈膝并保持背部挺直</span></div>
+          <div class="item"><span class="what">手伸进危险区</span><span class="say">请注意，手已进入危险区域，请立即停止并撤离</span></div>
+          <div class="item"><span class="what">双手撤出作业区</span><span class="say">请注意，双手已离开作业区，请把手放回工位</span></div>
+          <div class="item"><span class="what">双手停住不动</span><span class="say">请注意，双手动作已停止，请恢复作业节拍</span></div>
+          <div class="item"><span class="what">只出一只手</span><span class="say">请注意，双手操作位缺少一只手，请双手回到操作位</span></div>
+          <div class="item"><span class="what">手贴耳朵</span><span class="say">请注意，检测到手部贴近头部，请放下物品并回到作业</span></div>
+          <div class="item"><span class="what">人走出工位</span><span class="say">请注意，人员已离开工位</span></div>
+        </div>
+        <div class="take">
+          <i></i>
+          <span>不是「检测到异常」，是「<b>请屈膝并保持背部挺直</b>」。</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 08 不乱喊 ═════════════════════════════════════════════════════ -->
+    <section class="slide" data-title="难的不是喊出来"
+      data-notes="这是技术含量最高的一页，也是差异化。
+一句话：会喊容易，不乱喊难。
+讲互斥链 + 三个「不会发生」。">
+      <div class="eyebrow">难点</div>
+      <div style="height:16px"></div>
+      <h2 class="title sm">难的不是「喊出来」，是「<span style="color:var(--danger)">不乱喊</span>」</h2>
+      <div class="fill">
+        <div style="font-size:15px;color:var(--ink-400);letter-spacing:.06em;margin-bottom:14px">五条手部规则互斥，先成立的说了算——一次只响一句话</div>
+        <div class="chain">
+          <span class="c first">手贴近头部</span><span class="s">›</span>
+          <span class="c">手臂伸入上方</span><span class="s">›</span>
+          <span class="c">双手离开作业区</span><span class="s">›</span>
+          <span class="c">单手脱离操作位</span><span class="s">›</span>
+          <span class="c">双手动作停止</span>
+        </div>
+        <div style="height:36px"></div>
+        <div class="grid-3">
+          <article class="card is-good">
+            <div class="mark">✓</div>
+            <h3>该喊的不喊</h3>
+            <p>弯腰搬料时手本来就离开操作位——<b>这时候不喊「手离开了操作位」。</b></p>
+          </article>
+          <article class="card is-good">
+            <div class="mark">✓</div>
+            <h3>不跟别的规则抢</h3>
+            <p>人已经离开工位时，手部规则全部让位，只喊「人员已离开工位」。</p>
+          </article>
+          <article class="card is-good">
+            <div class="mark">✓</div>
+            <h3>不刷屏</h3>
+            <p>同一个人 12 秒内不重复喊。<b>喇叭是纠正工具，不是噪音源。</b></p>
+          </article>
+        </div>
+        <div class="hint" style="margin-top:26px">现场演示时可以故意做两次，看它只响一次。</div>
+      </div>
+    </section>
+
+    <!-- ══ 09 查得回现场 ═════════════════════════════════════════════════ -->
+    <section class="slide" data-title="每一条都查得回现场"
+      data-notes="切到 /safety/events。
+强调这不是一个只会报警的玩具，是一份能签字的记录：工位、规则、级别、依据、喇叭喊了没有、当时的截图、谁确认的。
+「喇叭喊了没有」这条是独有的——大部分系统分不清「报了警」和「真的喊了」。">
+      <div class="eyebrow">审计</div>
+      <div style="height:16px"></div>
+      <h2 class="title sm">每一条，都查得回现场</h2>
+      <div class="fill">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.42fr);gap:44px;align-items:center">
+          <div class="annot">
+            <div class="row"><span class="dot" style="background:var(--ink-300)"></span><div>
+              <h4>查得到六件事</h4>
+              <p>哪个工位 · 哪条规则 · 什么级别 · 什么依据 · <b>喇叭喊了没有</b> · 告警瞬间的截图</p>
+            </div></div>
+            <div class="row"><span class="dot" style="background:var(--safe)"></span><div>
+              <h4>「报了警」和「喊了」是两回事</h4>
+              <p>队列满、系统语音不可用，我们<b>显式记成「未播报」</b>，不把失败藏起来。</p>
+            </div></div>
+            <div class="row"><span class="dot" style="background:var(--brand)"></span><div>
+              <h4>出事后，这就是证据</h4>
+              <p>老板敢签字，监管能查，班后能复盘。</p>
+            </div></div>
+          </div>
+          <figure class="shot">
+            <img src="__IMG_EVENTS__" alt="事件中心：可展开的事件表，含工位、规则、级别、判定依据与喇叭播报状态">
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 10 三个不一样的选择 ═══════════════════════════════════════════ -->
+    <section class="slide" data-title="三个不一样的选择"
+      data-notes="这一页用来回答「你们和卖算法的有什么不同」。
+三条都是踩过坑的选择，不是口号。
+第三条最重要：批处理视频分析是没法做实时播报的。">
+      <div class="eyebrow">取舍</div>
+      <div style="height:16px"></div>
+      <h2 class="title sm">三个我们和「卖算法」不一样的选择</h2>
+      <div class="fill">
+        <div class="grid-3">
+          <article class="card">
+            <div class="mark">01</div>
+            <h3>不让老板配规则</h3>
+            <p>模型、阈值、话术全在我们这边。换工位是我们按机位标定，<b>老板打开就能用。</b></p>
+          </article>
+          <article class="card">
+            <div class="mark">02</div>
+            <h3>不把视频传上云</h3>
+            <p>现场网络一抖，播报就断。<b>推理和播报都在本地</b>，原始视频不长期保存。</p>
+          </article>
+          <article class="card">
+            <div class="mark">03</div>
+            <h3>不做整段视频分析</h3>
+            <p>弯腰、伸手、倒地必须<b>一两秒内出声</b>。等一个批处理结果，现场人已经摔了。</p>
+          </article>
+        </div>
+        <div class="take">
+          <i></i>
+          <span>云端训练平台讲了但演不出来，会减分。<b>今天这台演示机，就是我们的服务器。</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 11 一个 Skill ══════════════════════════════════════════════════ -->
+    <section class="slide" data-title="一套能力，一个 Skill"
+      data-notes="对应 D 赛道：AI 企业智能体应用。
+讲接口契约：画面进、事件出、播报状态可查。输出就是 JSON，能被企业 Agent 编排。
+不要念接口细节，念「画面进、事件出」这个形状。">
+      <div class="eyebrow">可复用</div>
+      <div style="height:16px"></div>
+      <h2 class="title sm">不止一个工位：<span style="color:var(--brand)">一套能力</span>，一个 Skill</h2>
+      <div class="fill">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:52px;align-items:center">
+          <div>
+            <div style="font-size:15px;color:var(--ink-400);letter-spacing:.06em;margin-bottom:12px">接口契约：画面进，事件出</div>
+            <div style="border:1px solid var(--line);border-radius:14px;overflow:hidden">
+              <div style="padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:baseline">
+                <code style="font-family:var(--font-mono);font-size:13px;color:var(--ink-500);white-space:nowrap">POST /safety/api/frame</code>
+                <span style="font-size:15.5px;color:var(--ink-600)">一帧画面进</span>
+              </div>
+              <div style="padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:baseline">
+                <code style="font-family:var(--font-mono);font-size:13px;color:var(--ink-500);white-space:nowrap">GET /safety/api/events</code>
+                <span style="font-size:15.5px;color:var(--ink-600)">结构化事件出</span>
+              </div>
+              <div style="padding:16px 20px;display:flex;gap:14px;align-items:baseline">
+                <code style="font-family:var(--font-mono);font-size:13px;color:var(--ink-500);white-space:nowrap">GET /safety/api/speaker</code>
+                <span style="font-size:15.5px;color:var(--ink-600)">喇叭喊了没有</span>
+              </div>
+            </div>
+            <p class="body" style="font-size:16px;margin-top:22px">输出就是 JSON，<b style="color:var(--ink-900)">能被企业 Agent 直接编排</b>——接进巡检、接进班后清单、接进安全员值班。</p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card soft">
+              <h3>复制到整条产线</h3>
+              <p>工位配置即插即用：工位名、区域坐标、话术、严重级别。<b>加一个工位就是加一段配置。</b></p>
+            </div>
+            <div class="card soft">
+              <h3>接进现有摄像头平台</h3>
+              <p>只送画面，不接管视频流。<b>不要求老板换掉已经装好的监控。</b></p>
+            </div>
+            <div class="card soft">
+              <h3>按工位扩，按厂区复</h3>
+              <p>规则引擎、事件库、播报链路都是同一个，<b>复制的是配置不是代码。</b></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 12 谁买怎么买怎么扩 ════════════════════════════════════════════ -->
+    <section class="slide" data-title="谁买，怎么买，怎么扩"
+      data-notes="商业化。不要报具体价格数字，讲结构。
+落点：老板买的是少一次事故，不是一套 AI 平台。
+如果评委追问定价：按工位起步，扩产线是加配置。">
+      <div class="eyebrow">商业化</div>
+      <div style="height:16px"></div>
+      <h2 class="title sm">谁买，怎么买，怎么扩</h2>
+      <div class="fill">
+        <div class="grid-3">
+          <article class="card">
+            <div class="mark">客</div>
+            <h3>第一批客户</h3>
+            <p><b>没有专职安全员的小厂</b>——几十到几百人的装配、代工、包装线。<br>
+               老板一个人管着，出了事赔的是他自己。</p>
+          </article>
+          <article class="card">
+            <div class="mark">卖</div>
+            <h3>怎么卖</h3>
+            <p><b>按工位起步</b>：一个工位跑通，再复制到整条线。<br>
+               实施不需要算法专家到场——<b>我们标定完，老板装上就能用。</b></p>
+          </article>
+          <article class="card">
+            <div class="mark">扩</div>
+            <h3>怎么扩</h3>
+            <p>① 单工位跑通 → ② 复制到整条线 → ③ 接进安全员值班与班后清单 → ④ 横向复制到多厂区</p>
+          </article>
+        </div>
+        <div class="take">
+          <i></i>
+          <span>老板买的是「<b>少一次事故</b>」，不是「一套 AI 平台」。</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 13 现场 7 步 ═══════════════════════════════════════════════════ -->
+    <section class="slide" data-title="现场给评委看这 7 步"
+      data-notes="这是路演的高潮页，也是现场演示的脚本。
+讲完这页直接切到 /safety/monitor 实机演示，每步等语音说完再做下一个。
+每一步都有三样东西：画面上有框、喇叭有声音、事件中心有记录。">
+      <div class="eyebrow">演示</div>
+      <div style="height:16px"></div>
+      <h2 class="title sm">现场给评委看这 <span style="color:var(--brand)">7 步</span></h2>
+      <div class="fill">
+        <div class="steps">
+          <div class="step"><div class="n">1</div><h4>直腿弯腰</h4><p>过度弯腰</p><span class="say">请屈膝并保持背部挺直</span></div>
+          <div class="step"><div class="n">2</div><h4>手伸进红框</h4><p>危险区域</p><span class="say">手已进入危险区域</span></div>
+          <div class="step"><div class="n">3</div><h4>双手撤出绿区</h4><p>作业区</p><span class="say">请把手放回工位</span></div>
+          <div class="step"><div class="n">4</div><h4>双手停住 3 秒</h4><p>作业节拍</p><span class="say">请恢复作业节拍</span></div>
+          <div class="step"><div class="n">5</div><h4>抽走一只手</h4><p>操作位</p><span class="say">请双手回到操作位</span></div>
+          <div class="step"><div class="n">6</div><h4>手贴耳朵</h4><p>手贴近头部</p><span class="say">请放下物品并回到作业</span></div>
+          <div class="step"><div class="n">7</div><h4>人走出绿框</h4><p>人员离开工位</p><span class="say">人员已离开工位</span></div>
+        </div>
+        <div class="take" style="gap:40px">
+          <span style="display:inline-flex;align-items:center;gap:10px"><i style="background:var(--danger)"></i>每一步都<b>画面上有框</b></span>
+          <span style="display:inline-flex;align-items:center;gap:10px"><i style="background:var(--warn)"></i>每一步都<b>喇叭有声音</b></span>
+          <span style="display:inline-flex;align-items:center;gap:10px"><i style="background:var(--safe)"></i>每一步都<b>事件中心有记录</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 14 结尾 ═════════════════════════════════════════════════════════ -->
+    <section class="slide dark center no-chrome" data-title="结尾"
+      data-notes="收尾，回到第一句。
+一句话留给他们：老板不买算法，我们卖的是当场那一句正确的话。
+然后：演示机就是我们的服务器，我们现场演示。">
+      <div class="eyebrow">Industrial Pose Guard</div>
+      <h1 class="display" style="font-size:62px;max-width:26ch">老板不买算法。<br>
+        我们卖的是「<span style="color:#ffd60a">当场那一句正确的话</span>」。</h1>
+      <div style="height:28px"></div>
+      <p class="lede">一台摄像头，一只喇叭，一条查得回来的记录。</p>
+      <div class="footrow">
+        <span>演示机就是我们的服务器 · 现在演示</span>
+        <span>流水线高危作业 · Industrial Pose Guard</span>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="ui">
+  <div class="notes">
+    <p id="notesText"></p>
+    <div class="meta"><span id="notesNum"></span><br><span id="notesTitle"></span></div>
+  </div>
+  <div class="over" id="over"></div>
+  <div class="help">
+    <b>← →</b><span>翻页</span>
+    <b>空格</b><span>下一页</span>
+    <b>N</b><span>演讲者备注</span>
+    <b>O</b><span>总览</span>
+    <b>F</b><span>全屏</span>
+    <b>?</b><span>帮助</span>
+    <b>Esc</b><span>关闭</span>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="hintbar" id="hintbar">← → 翻页 · N 备注 · O 总览 · F 全屏 · ? 帮助</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var stage = document.getElementById("frame");
+  var slides = Array.prototype.slice.call(document.querySelectorAll("#frame > .slide"));
+  var over = document.getElementById("over");
+  var notesText = document.getElementById("notesText");
+  var notesNum = document.getElementById("notesNum");
+  var notesTitle = document.getElementById("notesTitle");
+  var toastEl = document.getElementById("toast");
+  var i = 0, toastTimer = null, idleTimer = null;
+
+  /* ── 缩放：整页铺满窗口，不裁内容 ─────────────────────────────── */
+  function fit(){
+    var s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    document.documentElement.style.setProperty("--s", s);
+  }
+  window.addEventListener("resize", fit);
+  fit();
+
+  /* ── 页脚 chrome：品牌 + 页码 + 进度 ────────────────────────────── */
+  slides.forEach(function(sl, n){
+    if (!sl.classList.contains("no-chrome")) {
+      var num = document.createElement("div");
+      num.className = "chrome";
+      num.innerHTML =
+        '<span class="mark"><i></i>Industrial Pose Guard · 流水线高危作业</span>' +
+        '<span class="num">' + String(n + 1).padStart(2, "0") + ' / ' + String(slides.length).padStart(2, "0") + '</span>';
+      sl.appendChild(num);
+    }
+    var bar = document.createElement("div");
+    bar.className = "progress";
+    sl.appendChild(bar);
+  });
+
+  function go(n){
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function(sl, k){
+      sl.classList.toggle("is-active", k === i);
+      var bar = sl.querySelector(".progress");
+      if (bar) bar.style.width = ((k + 1) / slides.length * 100) + "%";
+    });
+    notesText.textContent = slides[i].dataset.notes || "";
+    notesNum.textContent = "第 " + (i + 1) + " / " + slides.length + " 页";
+    notesTitle.textContent = slides[i].dataset.title || "";
+    var cur = over.querySelector('[aria-current="true"]');
+    if (cur) cur.setAttribute("aria-current", "false");
+    var next = over.querySelectorAll("button")[i];
+    if (next) {
+      next.setAttribute("aria-current", "true");
+      next.scrollIntoView({block:"nearest"});
+    }
+    try { history.replaceState(null, "", "#" + (i + 1)); } catch (e) {}
+  }
+
+  /* ── 总览缩略图 ─────────────────────────────────────────────────── */
+  function buildOverview(){
+    over.innerHTML = "";
+    slides.forEach(function(sl, n){
+      var b = document.createElement("button");
+      b.type = "button";
+      var box = document.createElement("div");
+      box.className = "th";
+      var clone = sl.cloneNode(true);
+      clone.classList.remove("is-active");
+      clone.classList.add("thumb-slide");
+      clone.style.transform = "scale(.165)";
+      clone.querySelectorAll(".chrome, .progress").forEach(function(x){ x.remove(); });
+      box.appendChild(clone);
+      var lab = document.createElement("span");
+      lab.textContent = String(n + 1).padStart(2, "0") + " · " + (sl.dataset.title || "");
+      b.appendChild(box);
+      b.appendChild(lab);
+      b.addEventListener("click", function(){ go(n); toggleClass("over-on", false); });
+      over.appendChild(b);
+    });
+  }
+
+  /* ── chrome 开关 ────────────────────────────────────────────────── */
+  function toggleClass(name, force){
+    var on = force !== undefined ? force : !document.body.classList.contains(name);
+    document.body.classList.toggle(name, on);
+    return on;
+  }
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove("on"); }, 1800);
+  }
+
+  /* ── 键盘 ───────────────────────────────────────────────────────── */
+  document.addEventListener("keydown", function(e){
+    var k = e.key;
+    if (k === "ArrowRight" || k === "PageDown" || k === " " || k === "Spacebar"){ e.preventDefault(); go(i + 1); }
+    else if (k === "ArrowLeft" || k === "PageUp"){ e.preventDefault(); go(i - 1); }
+    else if (k === "Home"){ e.preventDefault(); go(0); }
+    else if (k === "End"){ e.preventDefault(); go(slides.length - 1); }
+    else if (k === "n" || k === "N"){ toast(toggleClass("notes-on") ? "演讲者备注：开" : "演讲者备注：关"); }
+    else if (k === "o" || k === "O"){ toggleClass("over-on"); }
+    else if (k === "f" || k === "F"){
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    }
+    else if (k === "?" || k === "h" || k === "H"){ toggleClass("help-on"); }
+    else if (k === "Escape"){ document.body.classList.remove("over-on","help-on"); }
+    else if (/^[0-9]$/.test(k)){ go(parseInt(k, 10) - 1); }
+  });
+
+  /* ── 点击翻页（避开 chrome 区域） ───────────────────────────────── */
+  document.getElementById("stage").addEventListener("click", function(e){
+    if (document.body.classList.contains("over-on")) return;
+    if (e.target.closest("#ui")) return;
+    go(i + (e.clientX > window.innerWidth * 0.5 ? 1 : -1));
+  });
+
+  /* ── 触摸滑动 ───────────────────────────────────────────────────── */
+  var tx = 0, ty = 0;
+  document.addEventListener("touchstart", function(e){ tx = e.changedTouches[0].clientX; ty = e.changedTouches[0].clientY; }, {passive:true});
+  document.addEventListener("touchend", function(e){
+    var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) go(i + (dx < 0 ? 1 : -1));
+  }, {passive:true});
+
+  /* ── 闲置时隐藏光标 ─────────────────────────────────────────────── */
+  function wake(){
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function(){ document.body.classList.add("idle"); }, 2600);
+  }
+  ["mousemove","keydown","click","touchstart"].forEach(function(ev){
+    document.addEventListener(ev, wake, {passive:true});
+  });
+  wake();
+
+  /* ── 启动 ───────────────────────────────────────────────────────── */
+  buildOverview();
+  var hash = parseInt((location.hash || "").replace("#",""), 10);
+  go(isNaN(hash) ? 0 : hash - 1);
+})();
+</script>
+</body>
+</html>
