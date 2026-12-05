@@ -38,13 +38,18 @@ class EventStore:
                     details_json TEXT NOT NULL,
                     snapshot_path TEXT,
                     acknowledged INTEGER NOT NULL DEFAULT 0,
-                    acknowledged_at TEXT
+                    acknowledged_at TEXT,
+                    voice_spoken_at TEXT
                 )
                 """
             )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_safety_events_created_at ON safety_events(created_at DESC)"
             )
+            # 老库升级：补上「喇叭什么时候喊的」这一列。
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(safety_events)").fetchall()}
+            if "voice_spoken_at" not in columns:
+                connection.execute("ALTER TABLE safety_events ADD COLUMN voice_spoken_at TEXT")
 
     def add(self, station: str, alert: Alert, snapshot_path: Optional[str] = None) -> str:
         event_id = uuid.uuid4().hex
@@ -72,6 +77,16 @@ class EventStore:
                 ),
             )
         return event_id
+
+    def mark_voiced(self, event_id: str, spoken_at: Optional[str] = None) -> bool:
+        """记录这条告警确实通过喇叭播报出去了。"""
+        stamp = spoken_at or datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE safety_events SET voice_spoken_at = ? WHERE id = ?",
+                (stamp, event_id),
+            )
+        return cursor.rowcount > 0
 
     def list(self, limit: int = 100, offset: int = 0) -> List[Dict[str, Any]]:
         limit = min(max(int(limit), 1), 500)

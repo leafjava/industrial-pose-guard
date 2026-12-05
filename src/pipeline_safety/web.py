@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import __version__
 from .events import EventStore
+from .zones import zone_registry_from_config
 
 LOGGER = logging.getLogger(__name__)
 
@@ -124,6 +125,9 @@ def create_app(config: dict[str, Any]) -> Any:
                 "weights": Path(str(ppe_cfg.get("weights", ""))).name if ppe_cfg.get("weights") else None,
                 "inference_interval_frames": ppe_cfg.get("inference_interval_frames", 2),
             },
+            "zones": zone_registry_from_config(config).as_dict(
+                (camera_cfg.get("width", 1280), camera_cfg.get("height", 720))
+            ),
             "rules": [
                 {
                     "id": rule.get("id"),
@@ -141,6 +145,21 @@ def create_app(config: dict[str, Any]) -> Any:
                 "save_snapshots": bool(config.get("alerts", {}).get("save_snapshots", True)),
                 "default_cooldown_seconds": config.get("alerts", {}).get("default_cooldown_seconds", 8.0),
             },
+        }
+
+    @app.get("/api/speaker")
+    def speaker_status() -> dict[str, Any]:
+        """喇叭状态：老板要确认的第二个问题——到底喊出来没有。"""
+        return {
+            "enabled": bool(config.get("alerts", {}).get("voice_enabled", True)),
+            "state": "idle" if config.get("alerts", {}).get("voice_enabled", True) else "disabled",
+            "current_message": "",
+            "last_message": "",
+            "last_event_id": None,
+            "last_spoken_at": None,
+            "last_finished_at": None,
+            "error": None,
+            "queue_depth": 0,
         }
 
     @app.get("/api/events")

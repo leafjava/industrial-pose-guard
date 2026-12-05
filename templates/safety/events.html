@@ -3,27 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#f8fafc">
+    <meta name="description" content="事件中心：工位、规则、级别、依据与喇叭播报结果的可核对记录。">
     <title>事件中心 · 流水线高危作业</title>
     <link rel="stylesheet" href="/static/safety/design-system.css">
     <link rel="stylesheet" href="/static/safety/console.css">
+    <link rel="stylesheet" href="/static/safety/events.css">
 </head>
 <body>
 
 <header class="topbar">
     <div class="topbar-inner">
-        <a href="/" class="back-link">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11.5 6-6 6 6 6"/></svg>
-            返回首页
+        <a href="/" class="icon-btn" aria-label="返回首页" title="返回首页">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11.5 6-6 6 6 6"/></svg>
         </a>
-        <div class="topbar-divider" aria-hidden="true"></div>
-        <div class="topbar-title">
-            <h1>事件中心</h1>
-            <span>{{ camera_name }} · 实时告警事件流</span>
-        </div>
+        <span class="brand">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.3 3 8.3 7.5 9.6 4.5-1.3 7.5-5.3 7.5-9.6V6z"/></svg>
+            </span>
+            <span class="brand-name">Industrial Pose Guard</span>
+        </span>
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <span class="station-id">
+            <strong>{{ camera_name }}</strong>
+            <span>事件中心</span>
+        </span>
         <div class="topbar-meta">
-            <span class="pill mono">v{{ version }}</span>
-            <div class="pill good">● 在线</div>
+            <span class="pill good"><i class="live-dot" style="animation:none"></i>在线</span>
             <a href="/safety/monitor" class="btn btn-ghost btn-sm">实时监测</a>
         </div>
     </div>
@@ -31,59 +38,72 @@
 
 <main class="events-shell">
 
-    <section class="cards">
-        <article class="card card-stat">
-            <span class="label">累计告警</span>
-            <strong class="value" id="totalCount">--</strong>
-        </article>
-        <article class="card card-stat">
-            <span class="label">待确认</span>
-            <strong class="value" id="openCount">--</strong>
-        </article>
-        <article class="card card-stat">
-            <span class="label">主要风险</span>
-            <strong class="value value-sm" id="topRisk">--</strong>
-        </article>
-    </section>
-
-    <section class="panel">
-        <header class="panel-head">
-            <h2>告警事件</h2>
-            <div class="filter-bar">
-                <label class="filter-label">
-                    <input type="checkbox" id="onlyOpen" checked />
-                    仅看待确认
-                </label>
+    <div class="events-head">
+        <div>
+            <h2>事件中心</h2>
+            <p id="eventsStation">{{ camera_name }} 的全部告警记录：时间、工位、规则、级别、依据，以及当时喇叭有没有喊出来。</p>
+        </div>
+        <div class="events-actions">
+            <div class="filter-seg" id="filterSeg" role="group" aria-label="筛选">
+                <button type="button" data-filter="all" class="is-on" aria-pressed="true">全部</button>
+                <button type="button" data-filter="open" aria-pressed="false">待确认</button>
+                <button type="button" data-filter="acked" aria-pressed="false">已确认</button>
             </div>
-        </header>
+        </div>
+    </div>
 
+    <div class="stat-strip">
+        <div class="stat-cell">
+            <div class="stat-label">告警总数</div>
+            <div class="stat-value is-zero" id="totalCount">0</div>
+            <div class="stat-note">最近 300 条</div>
+        </div>
+        <div class="stat-cell">
+            <div class="stat-label">待确认</div>
+            <div class="stat-value is-zero" id="openCount">0</div>
+            <div class="stat-note" id="pendingNote">需要现场处理</div>
+        </div>
+        <div class="stat-cell">
+            <div class="stat-label">主要风险</div>
+            <div class="stat-value is-small" id="topRisk">—</div>
+            <div class="stat-note" id="topRiskNote">暂无风险记录</div>
+        </div>
+    </div>
+
+    <section class="events-panel">
         <div class="table-wrap">
             <table class="events-table">
                 <thead>
                     <tr>
                         <th>时间</th>
-                        <th>工位</th>
-                        <th>风险类型</th>
                         <th>等级</th>
-                        <th>人员</th>
-                        <th>详情</th>
+                        <th>风险</th>
+                        <th>工位</th>
+                        <th>告警语句</th>
+                        <th>喇叭</th>
                         <th>状态</th>
+                        <th>操作</th>
                     </tr>
                 </thead>
                 <tbody id="eventsBody"></tbody>
             </table>
-            <div class="empty" id="emptyState" hidden>暂无告警事件</div>
+            <div class="events-empty" id="eventsEmpty" hidden>
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3 4.5 6v5.4c0 4.3 3 8.3 7.5 9.6 4.5-1.3 7.5-5.3 7.5-9.6V6z"/><path d="m9 12 2.2 2.2L15.4 10"/></svg>
+                <b>还没有告警事件</b>
+                <span>摄像头开启后，识别到危险动作会自动记录在这里，每条都带工位、规则、级别和判定依据。</span>
+                <a class="btn btn-primary" href="/safety/monitor">前往实时监测</a>
+            </div>
         </div>
     </section>
 
 </main>
 
-<footer class="foot foot-tight">
+<footer class="foot">
     <div class="shell foot-inner">
-        <span class="foot-note">事件原始响应可调用 <code>/safety/api/events?limit=100</code> 与 <code>/safety/api/summary</code>。</span>
+        <span class="foot-note">原始记录可调用 <code>/safety/api/events?limit=100</code> 与 <code>/safety/api/summary</code>。</span>
     </div>
 </footer>
 
-<script src="/static/safety/console-ui.js" defer></script>
+<script src="/static/safety/events.js" defer></script>
 </body>
 </html>

@@ -101,4 +101,7 @@ skill-build/*.zip
 models/*.pt
 # 运行时数据（事件库、告警截图、留档目录）
 data/safety/*.db
+data/safety/*.db-journal
+data/safety/*.db-wal
+data/safety/*.db-shm
 data/safety/snapshots/
