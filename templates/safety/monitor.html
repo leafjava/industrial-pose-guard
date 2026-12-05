@@ -3,351 +3,131 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#f8fafc">
-    <meta name="description" content="实时姿态监测 · 流水线高危作业 MVP · 配置驱动的安全告警工作台。">
+    <meta name="description" content="流水线工位实时安全监测：工位状态、告警短句、告警计数与喇叭播报结果。">
     <title>实时监测 · 流水线高危作业</title>
     <link rel="stylesheet" href="/static/safety/design-system.css">
     <link rel="stylesheet" href="/static/safety/console.css">
-    <link rel="stylesheet" href="/static/safety/coach.css">
-    <link rel="stylesheet" href="/static/safety/ghost-coach.css">
     <link rel="stylesheet" href="/static/safety/monitor.css">
 </head>
-<body>
+<body class="monitor-page">
 
 <header class="topbar">
     <div class="topbar-inner">
-        <a href="/" class="back-link">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11.5 6-6 6 6 6"/></svg>
-            返回首页
+        <a href="/" class="icon-btn" aria-label="返回首页" title="返回首页">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11.5 6-6 6 6 6"/></svg>
         </a>
-        <div class="topbar-divider" aria-hidden="true"></div>
-        <div class="topbar-title">
-            <h1>实时监测工作台</h1>
-            <span>{{ camera_name }} · {{ source_label }}</span>
-        </div>
+        <span class="brand">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.3 3 8.3 7.5 9.6 4.5-1.3 7.5-5.3 7.5-9.6V6z"/></svg>
+            </span>
+            <span class="brand-name">Industrial Pose Guard</span>
+        </span>
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <span class="station-id">
+            <strong>{{ camera_name }}</strong>
+            <span>实时监测</span>
+        </span>
         <div class="topbar-meta">
-            <span class="pill mono">v{{ version }}</span>
-            <div class="pill" id="cameraStatePill">监测进程待命</div>
+            <span class="pill" id="linkState"><i class="live-dot" style="animation:none;background:var(--n-400)"></i>摄像头未开启</span>
             <a href="/safety/events" class="btn btn-ghost btn-sm">事件中心</a>
+            <button id="openCameraBtn" class="btn btn-primary btn-sm" type="button">开启摄像头</button>
+            <button id="stopCameraBtn" class="btn btn-secondary btn-sm" type="button" hidden>关闭摄像头</button>
         </div>
     </div>
 </header>
 
-<main class="app-shell">
+<!-- 结果带：老板第一眼看到的三个东西——状态、告警短句、告警计数 -->
+<section class="result-band" id="resultBand" data-state="idle">
+    <div class="band-state">
+        <span class="state-icon" id="stateIcon" aria-hidden="true"></span>
+        <div>
+            <div class="state-word" id="stateWord">监测待命</div>
+            <div class="station-name">{{ camera_name }}</div>
+            <div class="state-sub" id="stateSub">开启摄像头后开始监测</div>
+        </div>
+    </div>
 
-    <section class="stage">
-        <header class="stage-header">
-            <div>
-                <h2 class="stage-title">实时姿态监测</h2>
-                <p class="stage-copy">打开摄像头后，画面会送到规则引擎。告警列表从 <code>/safety/api/events</code> 读取，包含工位、规则和发生时间。</p>
-            </div>
-            <div class="stage-actions">
-                <button id="openCameraBtn" class="btn btn-primary">打开摄像头</button>
-                <button id="stopCameraBtn" class="btn btn-ghost" hidden>关闭摄像头</button>
-            </div>
-        </header>
+    <div class="band-message">
+        <div class="alert-sentence is-muted" id="alertSentence">监测正常，暂未发现危险动作</div>
+        <div class="alert-meta" id="alertMeta">最近一次检查 — · 无异常</div>
+    </div>
 
-        <div class="video-stage">
-            <video id="cameraPreview" autoplay playsinline muted></video>
-            <canvas id="frameCanvas" hidden></canvas>
-            <canvas id="ghostCoachCanvas" class="ghost-coach-canvas" aria-hidden="true"></canvas>
+    <div class="band-count">
+        <div class="count-label">告警计数</div>
+        <div class="count-value is-zero"><span id="alertCount">0</span><i>次</i></div>
+        <div class="count-sub" id="countSub">今日累计 · 全部已处理</div>
+    </div>
+</section>
 
-            <div class="stage-standby" id="stageStandby" aria-hidden="false">
-                <span class="stage-standby-mark">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h7A2.5 2.5 0 0 1 15 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 15.5Z"/><path d="m15 10.5 5-3v9l-5-3Z"/></svg>
-                </span>
-                <b>摄像头待命</b>
-                <span>在厂区现场，请先把 USB 摄像头或 RTSP 流接入；演示时点击「打开摄像头」按钮调用浏览器 MediaDevices。</span>
-            </div>
+<main class="work-grid">
 
-            <div class="stage-overlay">
-                <div class="overlay-top">
-                    <div class="overlay-stack">
-                        <div class="pill warn" id="statusBadge">未连接</div>
-                        <div class="pill" id="exerciseBadge">{{ rules_active | length }} 条规则</div>
-                        <div class="pill ghost-coach-status" id="ghostCoachStatus" data-ghost-state="unavailable">叠加层待命</div>
-                    </div>
-                </div>
+    <!-- 取景窗：红框危险区 / 绿框作业区 / 黄框双手操作位 -->
+    <section class="camera-panel" id="cameraPanel" data-state="safe" aria-label="工位实时画面">
+        <video id="cameraPreview" autoplay playsinline muted></video>
+        <canvas id="zoneCanvas"></canvas>
 
-                <div class="overlay-stack overlay-bottom">
-                    <div class="cue-line" id="primaryCue">等待摄像头开启后启动监测</div>
-                    <div class="cue-line secondary" id="secondaryCue"></div>
+        <div class="vp-hud">
+            <div class="vp-top">
+                <span class="vp-chip"><i class="live-dot"></i>{{ camera_name }} · 实时</span>
+                <div class="vp-legend">
+                    <button class="vp-legend-toggle" id="legendToggle" type="button" aria-expanded="false">区域图例</button>
+                    <ul class="vp-legend-list" id="legendList" hidden></ul>
                 </div>
             </div>
         </div>
 
-        <div class="stage-actions-bar">
-            <div class="metric">
-                <span class="metric-label">本会话累计告警</span>
-                <span class="metric-value" id="sessionAlertCount">0</span>
-            </div>
-            <div class="metric">
-                <span class="metric-label">最近告警</span>
-                <span class="metric-value" id="lastAlertName">—</span>
-            </div>
-            <div class="metric">
-                <span class="metric-label">规则启用</span>
-                <span class="metric-value" id="rulesEnabledCount">{{ rules_active | length }}</span>
-            </div>
-            <div class="metric">
-                <span class="metric-label">语音播报</span>
-                <span class="metric-value" id="voiceState">{{ "开启" if alerts_voice else "关闭" }}</span>
-            </div>
+        <div class="announce" id="announce" data-severity="warning" hidden>
+            <span class="speaker-icon" aria-hidden="true"></span>
+            <span class="announce-label">正在播报</span>
+            <span class="announce-sep" aria-hidden="true"></span>
+            <span class="announce-text" id="announceText"></span>
+        </div>
+
+        <div class="vp-audio-meter" id="audioMeter" hidden aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+
+        <div class="vp-standby" id="stageStandby">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h7A2.5 2.5 0 0 1 15 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 15.5Z"/><path d="m15 10.5 5-3v9l-5-3Z"/></svg>
+            <b>摄像头未开启</b>
+            <span>现场只放一台摄像头和一只喇叭。点击右上角「开启摄像头」，画面会送到后台判定，告警再播回工位。</span>
+            <button class="btn btn-primary" type="button" onclick="document.getElementById('openCameraBtn').click()">开启摄像头</button>
         </div>
     </section>
 
-    <aside class="side-panel">
-        <section class="panel">
-            <header class="panel-head">
-                <h3>活跃规则</h3>
-                <span class="muted">{{ rules_active | length }} 条</span>
-            </header>
-            <ul class="rules-list">
-                {% for rule in rules_active %}
-                <li class="rule-row rule-{{ rule.severity }}">
-                    <div class="rule-row-head">
-                        <span class="rule-name">{{ rule.name }}</span>
-                        <span class="badge badge-{{ rule.severity }}">{{ rule.severity }}</span>
-                    </div>
-                    <div class="rule-row-meta">
-                        <span class="muted">类型：{{ rule.type }}</span>
-                        <span class="muted">持续 ≥ {{ "%.2f"|format(rule.duration) }} s</span>
-                        <span class="muted">冷却 {{ "%.0f"|format(rule.cooldown) }} s</span>
-                    </div>
-                </li>
-                {% endfor %}
-            </ul>
+    <aside class="rail">
+        <section class="panel speaker-card" id="speakerCard" data-state="idle">
+            <div class="label">语音播报</div>
+            <div class="speaker-state">
+                <span class="speaker-icon" aria-hidden="true"></span>
+                <span class="speaker-word" id="speakerWord">喇叭就绪</span>
+            </div>
+            <div class="speaker-note" id="speakerNote">等待告警，将自动播报</div>
         </section>
 
         <section class="panel">
             <header class="panel-head">
-                <h3>最近告警</h3>
-                <span class="muted">最多 8 条</span>
+                <h3>告警记录</h3>
+                <a href="/safety/events">全部 ›</a>
             </header>
-            <ul class="cue-log" id="recentCues">
-                <li class="cue-empty">告警列表将在这里刷新</li>
-            </ul>
-        </section>
-
-        <section class="panel">
-            <header class="panel-head">
-                <h3>系统状态</h3>
-            </header>
-            <dl class="status-list">
-                <div><dt>工位</dt><dd>{{ camera_name }}</dd></div>
-                <div><dt>视频源</dt><dd>{{ source_label }}</dd></div>
-                <div><dt>语音播报</dt><dd>{{ "开启" if alerts_voice else "关闭" }}</dd></div>
-                <div><dt>告警截图</dt><dd>{{ "保存" if alerts_save_snapshots else "关闭" }}</dd></div>
-                <div><dt>版本</dt><dd>v{{ version }}</dd></div>
-            </dl>
+            <ul class="feed" id="alertFeed"></ul>
         </section>
     </aside>
 
 </main>
 
-<footer class="foot foot-tight">
-    <div class="shell foot-inner">
-        <span class="foot-note">系统用于辅助风险预警，不能替代安全联锁、急停装置和人工安全管理。</span>
-        <a class="foot-link" href="/safety/api/health" target="_blank">/safety/api/health</a>
+<footer class="foot">
+    <div class="foot-inner">
+        <span>本系统用于辅助风险预警，不能替代安全联锁、急停装置和人工安全管理。</span>
+        <span class="muted">v{{ version }}</span>
     </div>
 </footer>
 
-<script src="/static/safety/ghost-coach.js" defer></script>
-<script>
-(function () {
-  const $ = (id) => document.getElementById(id);
-  const preview = $("cameraPreview");
-  const standby = $("stageStandby");
-  const openBtn = $("openCameraBtn");
-  const stopBtn = $("stopCameraBtn");
-  const statePill = $("cameraStatePill");
-  const statusBadge = $("statusBadge");
-  const exerciseBadge = $("exerciseBadge");
-  const ghostStatus = $("ghostCoachStatus");
-  const primaryCue = $("primaryCue");
-  const secondaryCue = $("secondaryCue");
-  const recentCues = $("recentCues");
-  const lastAlertName = $("lastAlertName");
-  const sessionAlertCount = $("sessionAlertCount");
-  let stream = null;
-  let alertCount = 0;
-  let captureTimer = null;
-  let captureInFlight = false;
-  const CAPTURE_INTERVAL_MS = 250;          // 4 fps 上传帧，平衡延迟与负载
-  const MAX_CAPTURE_WIDTH = 960;            // 缩到 960 宽，推理够用
-  const seenIds = new Set();
-
-  function setPill(text, mode = "") {
-    statePill.textContent = text;
-    statePill.className = "pill " + mode;
-  }
-
-  function pushCue(name, severity) {
-    const li = document.createElement("li");
-    li.className = "cue-item cue-" + severity;
-    const now = new Date();
-    li.innerHTML = `<span class="cue-name">${name}</span><span class="cue-time">${now.toLocaleTimeString()}</span>`;
-    if (recentCues.firstElementChild?.classList.contains("cue-empty")) recentCues.innerHTML = "";
-    recentCues.prepend(li);
-    while (recentCues.children.length > 8) recentCues.removeChild(recentCues.lastChild);
-  }
-
-  async function startCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      primaryCue.textContent = "当前浏览器不支持 getUserMedia，请在厂区现场用 RTSP 接入";
-      statusBadge.textContent = "不支持";
-      statusBadge.className = "pill alert";
-      return;
-    }
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
-      preview.srcObject = stream;
-      // 等视频元数据就绪再开始抓帧，避免拿到 0×0
-      await new Promise((resolve) => {
-        if (preview.readyState >= 2) return resolve();
-        preview.onloadedmetadata = () => resolve();
-      });
-      standby.setAttribute("aria-hidden", "true");
-      standby.style.display = "none";
-      setPill("摄像头已开启", "good");
-      statusBadge.textContent = "监测中";
-      statusBadge.className = "pill good";
-      openBtn.hidden = true;
-      stopBtn.hidden = false;
-      ghostStatus.dataset.ghostState = "ready";
-      ghostStatus.textContent = "叠加层就绪";
-      primaryCue.textContent = "等待系统识别人员姿态";
-      startFrameUpload();
-    } catch (err) {
-      console.warn(err);
-      setPill("摄像头权限被拒", "warn");
-      statusBadge.textContent = "未连接";
-      statusBadge.className = "pill warn";
-      primaryCue.textContent = "摄像头权限被拒，请到现场接入 USB / RTSP 摄像头";
-    }
-  }
-
-  // ───────────── 抓帧 → 上传 → 渲染告警 ─────────────
-  function startFrameUpload() {
-    if (captureTimer) clearInterval(captureTimer);
-    captureTimer = setInterval(captureAndUploadFrame, CAPTURE_INTERVAL_MS);
-  }
-
-  function stopFrameUpload() {
-    if (captureTimer) {
-      clearInterval(captureTimer);
-      captureTimer = null;
-    }
-  }
-
-  async function captureAndUploadFrame() {
-    if (captureInFlight || !stream || !preview.videoWidth) return;
-    captureInFlight = true;
-
-    const w = preview.videoWidth;
-    const h = preview.videoHeight;
-    const scale = Math.min(1, MAX_CAPTURE_WIDTH / w);
-    const targetW = Math.max(1, Math.round(w * scale));
-    const targetH = Math.max(1, Math.round(h * scale));
-
-    const canvas = document.createElement("canvas");
-    canvas.width = targetW;
-    canvas.height = targetH;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(preview, 0, 0, targetW, targetH);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.7));
-    if (!blob) {
-      captureInFlight = false;
-      return;
-    }
-
-    try {
-      const fd = new FormData();
-      fd.append("frame", blob, "frame.jpg");
-      const resp = await fetch("/safety/api/frame", { method: "POST", body: fd });
-      const data = await resp.json().catch(() => ({ status: "error", detail: "解析响应失败" }));
-      if (data.status !== "ok") {
-        if (data.detail) {
-          statusBadge.textContent = "后端异常";
-          statusBadge.className = "pill warn";
-          primaryCue.textContent = data.hint ? `${data.detail}（${data.hint}）` : data.detail;
-        }
-        return;
-      }
-      handleLatestEvent(data.latest_event, data.processed_ms);
-    } catch (err) {
-      console.warn("frame upload failed", err);
-      primaryCue.textContent = "上传帧失败，请确认 web_app.py 正在运行";
-    } finally {
-      captureInFlight = false;
-    }
-  }
-
-  function handleLatestEvent(event, processedMs) {
-    if (!event) {
-      statusBadge.textContent = "监测中";
-      statusBadge.className = "pill good";
-      return;
-    }
-    if (seenIds.has(event.id)) return;
-    seenIds.add(event.id);
-    alertCount += 1;
-    sessionAlertCount.textContent = String(alertCount);
-    lastAlertName.textContent = event.rule_name || event.rule_id || "—";
-    pushCue(event.rule_name || event.rule_id || "告警", event.severity || "alert");
-    const message = event.message || "检测到违规，请立即检查";
-    primaryCue.textContent = message;
-    secondaryCue.textContent = `耗时 ${processedMs ?? "—"} ms · 状态 ${event.status || "open"}`;
-    statusBadge.textContent = event.severity === "critical" ? "严重告警" : "已告警";
-    statusBadge.className = "pill " + (event.severity === "critical" ? "alert" : "warn");
-  }
-
-  function stopCamera() {
-    stopFrameUpload();
-    if (stream) {
-      stream.getTracks().forEach((t) => t.stop());
-      stream = null;
-    }
-    preview.srcObject = null;
-    standby.style.display = "";
-    standby.setAttribute("aria-hidden", "false");
-    setPill("监测进程待命", "");
-    statusBadge.textContent = "已关闭";
-    statusBadge.className = "pill";
-    openBtn.hidden = false;
-    stopBtn.hidden = true;
-    ghostStatus.dataset.ghostState = "unavailable";
-    ghostStatus.textContent = "叠加层待命";
-  }
-
-  async function refreshEvents() {
-    try {
-      const events = await fetch("/safety/api/events?limit=20").then((r) => r.json());
-      if (!Array.isArray(events)) return;
-      recentCues.innerHTML = "";
-      let top = null;
-      for (const e of events) {
-        if (seenIds.has(e.id)) continue;
-        seenIds.add(e.id);
-        pushCue(e.rule_name + " · 工位 " + e.station, e.severity);
-        if (!top) top = e;
-        alertCount += 1;
-      }
-      sessionAlertCount.textContent = alertCount;
-      if (top) {
-        lastAlertName.textContent = top.rule_name;
-        secondaryCue.textContent = top.message;
-      }
-    } catch (err) {
-      console.warn("刷新告警失败：", err);
-    }
-  }
-
-  openBtn.addEventListener("click", startCamera);
-  stopBtn.addEventListener("click", stopCamera);
-  refreshEvents();
-  setInterval(refreshEvents, 5000);
-})();
-</script>
+<script src="/static/safety/monitor.js" defer></script>
 </body>
 </html>

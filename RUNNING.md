@@ -38,3 +38,20 @@ python web_app.py
 ```
 
 AI feedback uses local Ollama with `gemma4:e2b` by default. If Ollama is not running or the model is not pulled, classification can still run, but the generated coach feedback will return a Gemma error message.
+
+## Safety pipeline configuration
+
+The safety rules and the workstation zones live in `config/safety/default.json` (not `config/default.json`). It holds the 14 enabled rules, the `zones` block for the danger / work / two-hand polygons, and the camera and model settings.
+
+Update `config/safety/default.json` and restart the web app to change rule thresholds, durations, cooldowns, or zone coordinates.
+
+## Safety self-tests
+
+These two scripts do not need the visual stack or a GPU:
+
+```powershell
+python tests/test_safety_scenarios.py   # synthetic-skeleton checks for the rule scenarios
+python tests/test_safety_web.py         # page and JSON API checks, Flask only
+```
+
+Full pose and hardhat detection still needs the PyTorch install and the weights from `requirements.txt`.

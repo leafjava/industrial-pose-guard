@@ -142,6 +142,83 @@
     --shell: 1200px;
     --shell-wide: 1440px;
     --gutter: clamp(16px, 4vw, 40px);
+
+    /* ---- 工业仪表：安全语义色（GB 2894：禁止=红 注意=黄 提示=绿） ----
+       界面里用「深而低饱和」的一组保证文字对比度；画面上的区域框用
+       「亮而高饱和」的一组压住摄像头噪点。两套不混用。 */
+    --danger-50: var(--r-50);
+    --danger-100: var(--r-100);
+    --danger-300: var(--r-300);
+    --danger-500: var(--r-500);
+    --danger-600: var(--r-600);
+    --danger-700: var(--r-700);
+    --danger-text: var(--r-700);
+    --danger-on-dark: #ff9d92;
+
+    --warn-50: var(--w-50);
+    --warn-100: var(--w-100);
+    --warn-300: var(--w-300);
+    --warn-500: var(--w-500);
+    --warn-600: var(--w-600);
+    --warn-700: var(--w-700);
+    --warn-text: var(--w-700);
+    --warn-on-dark: #fbc75a;
+
+    --safe-50: var(--g-50);
+    --safe-100: var(--g-100);
+    --safe-300: var(--g-300);
+    --safe-500: var(--g-500);
+    --safe-600: var(--g-600);
+    --safe-700: var(--g-700);
+    --safe-text: var(--g-700);
+    --safe-on-dark: #57dba7;
+
+    /* ---- 取景窗：全站唯一的深色面 ---- */
+    --vp-bg: #0a0e14;
+    --vp-bg-2: #121926;
+    --vp-line: rgba(255, 255, 255, 0.14);
+    --vp-text: #f2f6fb;
+    --vp-text-2: rgba(238, 244, 252, 0.68);
+    --vp-glass: rgba(8, 12, 18, 0.74);
+    --vp-glass-2: rgba(8, 12, 18, 0.56);
+
+    /* ---- 画面上的区域框 ---- */
+    --zone-danger: #ff3b30;
+    --zone-work: #34c759;
+    --zone-hand: #ffd60a;
+
+    /* ---- 间距（4px 基准） ---- */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 20px;
+    --sp-6: 24px;
+    --sp-8: 32px;
+    --sp-10: 40px;
+    --sp-12: 48px;
+    --sp-16: 64px;
+
+    /* ---- 字号 ---- */
+    --fs-10: 10.5px;
+    --fs-11: 11.5px;
+    --fs-12: 12.5px;
+    --fs-13: 13px;
+    --fs-14: 14px;
+    --fs-15: 15px;
+    --fs-16: 16px;
+    --fs-18: 18px;
+    --fs-20: 20px;
+    --fs-24: 24px;
+    --fs-28: 28px;
+    --fs-40: 40px;
+    --fs-56: 56px;
+
+    /* ---- 页面骨架 ---- */
+    --rail-w: 360px;
+    --topbar-h: 56px;
+    --band-h: 104px;
+    --page-max: 1440px;
 }
 
 /* --------------------------------------------------------------------------
@@ -165,7 +242,8 @@ body {
     font-family: var(--font);
     font-size: 15px;
     line-height: 1.6;
-    letter-spacing: -0.006em;
+    /* 中文不做负字距；数字用 tabular-nums 对齐。 */
+    letter-spacing: 0;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -178,7 +256,7 @@ h4 {
     margin: 0;
     font-weight: 660;
     line-height: 1.18;
-    letter-spacing: -0.026em;
+    letter-spacing: 0;
     color: var(--text);
     text-wrap: balance;
 }
@@ -382,6 +460,76 @@ kbd {
 }
 
 /* --------------------------------------------------------------------------
+   5.5 Safety components
+   严重度用「颜色 + 形状 + 文字」三重编码，灰度打印也分得清；
+   播报状态用「喇叭图标 + 文字」，不靠颜色单独传达。
+   -------------------------------------------------------------------------- */
+.sev-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: var(--r-xs);
+    background: var(--warn-500);
+    color: #fff;
+    font-size: var(--fs-11);
+    font-weight: 600;
+    white-space: nowrap;
+    flex: none;
+}
+
+.sev-badge[data-severity="critical"] {
+    background: var(--danger-600);
+}
+
+.sev-badge[data-severity="medium"] {
+    background: var(--n-600);
+}
+
+.sev-badge[data-severity="low"] {
+    background: var(--n-400);
+}
+
+.sev-badge svg {
+    flex: none;
+}
+
+.voice-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--fs-11);
+    font-weight: 600;
+    color: var(--n-400);
+    white-space: nowrap;
+}
+
+.voice-tag.is-spoken {
+    color: var(--safe-text);
+}
+
+.state-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: var(--r-xs);
+    background: var(--warn-50);
+    border: 1px solid var(--warn-100);
+    color: var(--warn-text);
+    font-size: var(--fs-11);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.state-chip.is-acked {
+    background: var(--surface-2);
+    border-color: var(--line);
+    color: var(--text-3);
+}
+
+/* --------------------------------------------------------------------------
    6. Buttons
    -------------------------------------------------------------------------- */
 .btn {
@@ -434,27 +582,27 @@ kbd {
 }
 
 .btn-primary {
-    --btn-bg: linear-gradient(180deg, var(--b-500), var(--b-700));
+    --btn-bg: var(--b-500);
     --btn-fg: #fff;
-    --btn-line: var(--b-800);
-    --btn-shadow: var(--sh-brand);
+    --btn-line: var(--b-700);
+    --btn-shadow: var(--sh-xs);
 }
 
 .btn-primary:hover:not(:disabled) {
-    background: linear-gradient(180deg, var(--b-500), var(--b-600));
-    border-color: var(--b-700);
+    background: var(--b-600);
+    border-color: var(--b-800);
 }
 
 .btn-success {
-    --btn-bg: linear-gradient(180deg, var(--g-500), var(--g-700));
+    --btn-bg: var(--g-500);
     --btn-fg: #fff;
     --btn-line: var(--g-800);
     --btn-shadow: var(--sh-good);
 }
 
 .btn-success:hover:not(:disabled) {
-    background: linear-gradient(180deg, var(--g-500), var(--g-600));
-    border-color: var(--g-700);
+    background: var(--g-600);
+    border-color: var(--g-800);
 }
 
 /* Alias: templates spell the neutral button out as .btn-secondary. */

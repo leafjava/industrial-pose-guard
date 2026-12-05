@@ -66,8 +66,8 @@
 
             <p class="hero-copytext">
                 通过固定摄像头识别作业人员的 17 点姿态，独立 PPE 模型判定安全帽佩戴情况，
-                配合 <strong>6 类风险规则引擎</strong> 在违规动作持续达到阈值后立即语音提醒，
-                并将事件完整留档供安全员复核。<strong>全部本地推理，原始视频不长期保存</strong>。
+                配合 <strong>14 类风险规则</strong> 在违规动作成立时立刻用喇叭喊出来，
+                并把事件完整留档供安全员复核。<strong>全部本地推理，原始视频不长期保存</strong>。
             </p>
 
             <div class="hero-actions">
@@ -156,7 +156,7 @@
             <article class="lane">
                 <div class="lane-head"><span class="lane-tag">03</span><h3>规则判断</h3></div>
                 <ol class="lane-steps">
-                    <li class="lane-step"><span>6 类风险：bend / fall / zone / helmet / drowsy / unconscious</span></li>
+                    <li class="lane-step"><span>14 类规则：姿势 / 区域 / 手部 / 在岗</span></li>
                     <li class="lane-step"><span>二维投影几何（多边形 + 角度）</span></li>
                     <li class="lane-step"><span>运动量比较防误报</span></li>
                 </ol>
@@ -164,9 +164,9 @@
             <article class="lane">
                 <div class="lane-head"><span class="lane-tag">04</span><h3>去抖确认</h3></div>
                 <ol class="lane-steps">
-                    <li class="lane-step"><span>持续时长门控（duration_seconds）</span></li>
-                    <li class="lane-step"><span>同类告警冷却（cooldown_seconds）</span></li>
-                    <li class="lane-step"><span>跟踪丢失复位（expire_tracks）</span></li>
+                    <li class="lane-step"><span>连续出现才提醒，不被单帧噪声骗</span></li>
+                    <li class="lane-step"><span>同一个人短时间内不重复喊</span></li>
+                    <li class="lane-step"><span>人离开画面就重新计数</span></li>
                 </ol>
             </article>
             <article class="lane">
@@ -186,34 +186,66 @@
     <div class="shell">
         <header class="section-head">
             <span class="eyebrow">规则引擎</span>
-            <h2>开箱即用的 6 类风险规则</h2>
-            <p>每条规则独立配置阈值 / 持续时长 / 冷却时间 / 严重等级，可由安全员现场校准。</p>
+            <h2>开箱即用的 14 类风险规则</h2>
+            <p>每条规则独立配置，可按工位标定。页面和话术都用老板听得懂的说法，不出现阈值和权重。</p>
         </header>
 
         <div class="feat-grid">
             <article class="card">
                 <div class="card-title"><span class="ei-icon alert">⚠</span>未佩戴安全头盔</div>
-                <p class="card-desc">检测到人员头部但未在头部附近找到安全帽；或 PPE 模型直接输出 no_helmet 标签。持续 2 秒触发告警，冷却 12 秒。</p>
+                <p class="card-desc">看到人、没看到安全帽就提醒。摘帽约 2 秒后喇叭喊「请立即正确佩戴安全头盔」。</p>
             </article>
             <article class="card">
                 <div class="card-title"><span class="ei-icon alert">⤵</span>过度弯腰</div>
-                <p class="card-desc">躯干轴相对竖直方向夹角 ≥ 42° 持续 1.5 秒，触发搬运姿势告警，提示屈膝并保持背部挺直。</p>
+                <p class="card-desc">直腿弯腰搬料时提醒屈膝、背部挺直，和「站直停手」不会撞车。</p>
             </article>
             <article class="card">
                 <div class="card-title"><span class="ei-icon critical">↓</span>疑似跌倒</div>
-                <p class="card-desc">躯干角度 ≥ 62° 且人员框宽高比 ≥ 1.15 持续 0.8 秒，触发 critical 级告警，提示立即检查。</p>
+                <p class="card-desc">人倒地后不到一秒就升级成紧急告警，喊「请立即检查」，同时推到事件中心。</p>
             </article>
             <article class="card">
                 <div class="card-title"><span class="ei-icon warn">☕</span>疑似睡着</div>
-                <p class="card-desc">头部下垂且躯干运动量持续低于阈值 12 秒，触发高风险告警，提醒安全员确认人员状态。</p>
+                <p class="card-desc">长时间低头且身体不动，提醒安全员到工位确认人员状态。</p>
             </article>
             <article class="card">
                 <div class="card-title"><span class="ei-icon critical">＋</span>疑似晕倒</div>
-                <p class="card-desc">倒地 + 持续低运动量 3 秒升级为 critical 级告警，提示立即救援；同时向事件中心推送。</p>
+                <p class="card-desc">倒地后继续不动会再升级一次，喊「疑似晕倒，请立即救援」。</p>
             </article>
             <article class="card">
                 <div class="card-title"><span class="ei-icon alert">⛔</span>进入危险区域</div>
-                <p class="card-desc">手腕或脚踝关键点进入现场危险区域多边形 0.35 秒，触发撤离提醒，冷却 6 秒。</p>
+                <p class="card-desc">手或脚伸进画面上的红框就喊，而且分开说：手进去说「手已进入危险区域」，脚进去说「脚已进入危险区域」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon alert">↔</span>双手离开作业区</div>
+                <p class="card-desc">两只手都撤到身侧或背后约 2 秒，喊「请把手放回工位」。人已经走开工位时不重复这条。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon alert">✋</span>双手动作停止</div>
+                <p class="card-desc">人站直、双手停住约 3 秒，喊「请恢复作业节拍」。只看手腕，不和弯腰、倒地叠着报。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon alert">☝</span>单手脱离操作位</div>
+                <p class="card-desc">身前两个黄框里凑不齐两只手约 1.5 秒，喊「请双手回到操作位」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon alert">🚶</span>人员离开工位</div>
+                <p class="card-desc">人走出绿色工位框或走出画面约 1.5 秒，喊「人员已离开工位」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon warn">👂</span>手贴近头部</div>
+                <p class="card-desc">手贴耳朵或脸侧约 1.5 秒，喊「请放下物品并回到作业」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon warn">↻</span>视线离开工位</div>
+                <p class="card-desc">身体不动、头转到一侧约 2 秒，喊「请面向工位」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon warn">🦶</span>单脚离地</div>
+                <p class="card-desc">抬起一只脚约 1.5 秒，喊「请双脚站稳」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon warn">🙌</span>手臂伸入上方</div>
+                <p class="card-desc">一只手举过肩约 1.5 秒，喊「请放下手臂」。</p>
             </article>
         </div>
     </div>
@@ -225,7 +257,7 @@
         <header class="section-head">
             <span class="eyebrow">识别引擎</span>
             <h2>两个模型，三层去抖</h2>
-            <p>YOLO Pose 提供 17 关键点，独立 PPE 模型按帧间隔异步加载；规则引擎持续时长 + 同类冷却 + 跟踪丢失复位三层去抖。</p>
+            <p>YOLO Pose 提供 17 关键点，独立 PPE 模型按帧间隔异步加载；规则引擎用持续时长、同类冷却、跟踪丢失复位三层去抖。</p>
         </header>
 
         <div class="engine">
@@ -240,13 +272,13 @@
                 {% if ppe_enabled %}
                 <p>已加载 <code>{{ ppe_weights }}</code>，按帧间隔（默认 2 帧）异步推理，不抢主路带宽。</p>
                 {% else %}
-                <p>当前未启用 PPE 模型，<code>no_helmet</code> 规则不会触发。如需启用，请在 <code>config/default.json</code> 中设置 <code>ppe_model.enabled=true</code>。</p>
+                <p>当前未启用 PPE 模型，<code>no_helmet</code> 规则不会触发。如需启用，请在 <code>config/safety/default.json</code> 中设置 <code>ppe_model.enabled=true</code>。</p>
                 {% endif %}
             </article>
             <article class="engine-item">
                 <span class="engine-num">03</span>
-                <h3>6 类规则引擎</h3>
-                <p>几何 + 运动量双重判定，每条规则独立 duration / cooldown 配置，杜绝瞬时误报。</p>
+                <h3>14 类规则引擎</h3>
+                <p>几何 + 运动量双重判定，同一批场景互斥，不会一次喊两句话。</p>
             </article>
             <article class="engine-item">
                 <span class="engine-num">04</span>
@@ -273,11 +305,11 @@
             </article>
             <article class="card">
                 <div class="card-title"><span class="ei-icon good">✓</span>事件留档</div>
-                <p class="card-desc">SQLite 记录工位 / 时间 / 跟踪编号 / 风险类型 / 持续时长，可由 <code>/api/events</code> 查询与确认。</p>
+                <p class="card-desc">SQLite 记录工位 / 时间 / 风险类型 / 判定依据 / 喇叭有没有喊出来，可在事件中心查询与确认。</p>
             </article>
             <article class="card">
                 <div class="card-title"><span class="ei-icon good">✓</span>配置驱动</div>
-                <p class="card-desc">所有阈值、区域、时长、冷却时间均在 <code>config/default.json</code> 中声明，部署新工位只需改 JSON。</p>
+                <p class="card-desc">所有区域、时长、等级都在 <code>config/safety/default.json</code> 中声明，部署新工位只需改 JSON。</p>
             </article>
             <article class="card">
                 <div class="card-title"><span class="ei-icon good">✓</span>快照可选</div>

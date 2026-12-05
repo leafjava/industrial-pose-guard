@@ -57,7 +57,22 @@ def _validate(config: Dict[str, Any]) -> None:
         raise ConfigError("rules 必须是非空数组")
 
     rule_ids = set()
-    supported = {"bend", "fall", "danger_zone", "no_helmet", "drowsy", "unconscious"}
+    supported = {
+        "bend",
+        "fall",
+        "danger_zone",
+        "no_helmet",
+        "drowsy",
+        "unconscious",
+        "hands_off_zone",
+        "hands_static",
+        "single_hand_off",
+        "hand_near_head",
+        "hand_raised",
+        "head_turned",
+        "single_foot_raised",
+        "person_absence",
+    }
     for index, rule in enumerate(config["rules"]):
         if not isinstance(rule, dict):
             raise ConfigError(f"rules[{index}] 必须是对象")
@@ -81,3 +96,36 @@ def _validate(config: Dict[str, Any]) -> None:
                 raise ConfigError(f"危险区域规则 {rule['id']} 至少需要 3 个顶点")
             if any(len(point) != 2 or not all(0 <= float(v) <= 1 for v in point) for point in polygon):
                 raise ConfigError(f"危险区域规则 {rule['id']} 的坐标必须是 0～1 的归一化坐标")
+
+    _validate_zones(config.get("zones") or {})
+
+
+def _validate_zones(zones: Dict[str, Any]) -> None:
+    """工位区域：作业区一个多边形，双手操作位一组多边形。"""
+    work = zones.get("work")
+    if work is not None:
+        if not isinstance(work, dict):
+            raise ConfigError("zones.work 必须是对象")
+        _validate_polygon(work.get("polygon", []), "zones.work")
+
+    two_hand = zones.get("two_hand")
+    if two_hand is None:
+        return
+    if not isinstance(two_hand, list):
+        raise ConfigError("zones.two_hand 必须是数组")
+    for index, item in enumerate(two_hand):
+        if not isinstance(item, dict):
+            raise ConfigError(f"zones.two_hand[{index}] 必须是对象")
+        _validate_polygon(item.get("polygon", []), f"zones.two_hand[{index}]")
+
+
+def _validate_polygon(polygon: Any, label: str) -> None:
+    if not polygon:
+        raise ConfigError(f"{label} 缺少 polygon")
+    if not isinstance(polygon, list) or len(polygon) < 3:
+        raise ConfigError(f"{label} 至少需要 3 个顶点")
+    for point in polygon:
+        if not isinstance(point, (list, tuple)) or len(point) != 2:
+            raise ConfigError(f"{label} 的顶点必须是 [x, y]")
+        if not all(0 <= float(value) <= 1 for value in point):
+            raise ConfigError(f"{label} 的坐标必须是 0～1 的归一化坐标")
