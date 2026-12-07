@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f8fafc">
-    <title>标准作业姿态矫正 · Industrial Pose Guard</title>
+    <title>班前热身与标准作业姿态矫正 · Industrial Pose Guard</title>
     <link rel="stylesheet" href="/static/design-system.css">
     <link rel="stylesheet" href="/static/console.css">
     <link rel="stylesheet" href="/static/coach.css">
@@ -20,11 +20,11 @@
         </a>
         <div class="topbar-divider" aria-hidden="true"></div>
         <div class="topbar-title">
-            <h1>实时纠错工作台</h1>
-            <span>直接加载沉淀的 Best 权重做实时监测</span>
+            <h1>班前热身与姿态矫正</h1>
+            <span>同一台工位摄像头 · 班前 3 分钟防劳损热身与安全搬运发力训练</span>
         </div>
         <div class="topbar-meta">
-            <span class="pill mono">RECRUIT_SQUAT_50_V1</span>
+            <a href="/safety/monitor" class="pill" style="text-decoration:none;color:#2563eb;border-color:#bfdbfe;background:#eff6ff;">去在岗实时监测 →</a>
             <div class="pill" id="cameraStatePill">摄像头未开启</div>
         </div>
     </div>
@@ -34,8 +34,8 @@
     <section class="stage">
         <header class="stage-header">
             <div>
-                <h2 class="stage-title">标准作业姿态矫正</h2>
-                <p class="stage-copy">选择动作并打开摄像头，训练过程中就能实时收到识别、纠错和语音提醒。</p>
+                <h2 class="stage-title">班前防劳损热身 · 标准作业姿态矫正</h2>
+                <p class="stage-copy">上岗前用同一台工位摄像头活动关节、练对屈膝搬运与上肢发力姿势，实时骨架箭头与语音同步纠错，降低腰背劳损与关节扭伤风险。</p>
             </div>
         </header>
 
@@ -109,18 +109,31 @@
         {% endif %}
 
         <section class="rail-section">
-            <h2 class="section-heading">训练控制</h2>
+            <h2 class="section-heading">班前热身与矫正控制</h2>
 
             <label class="field-label" for="modeSelect">识别模式</label>
             <select id="modeSelect" class="select">
-                <option value="manual">手动模式</option>
-                <option value="auto">自动识别</option>
+                <option value="manual">手动选择项目</option>
+                <option value="auto">自动识别动作</option>
             </select>
 
-            <label class="field-label" for="exerciseSelect">训练动作</label>
+            <label class="field-label" for="exerciseSelect">热身与矫正动作</label>
+            {% set warmup_labels = {
+                "squats": "屈膝搬运姿势矫正（深蹲热身）",
+                "bicep_curls": "上肢提拉防劳损（二头弯举热身）",
+                "dumbbell_rows": "腰背拉举发力矫正（划船热身）",
+                "dumbbell_shoulder_press": "肩部举升防扭伤（肩推热身）",
+                "lateral_shoulder_raises": "肩袖关节激活（侧平举热身）",
+                "lunges": "下肢稳态防扭伤（弓步热身）",
+                "pushups": "肩背核心热身（俯卧撑）",
+                "jumping_jacks": "班前全身关节激活（开合跳）",
+                "tricep_extensions": "肘部伸展防劳损（臂屈伸）",
+                "situps": "核心腰腹激活（仰卧起坐）",
+                "other": "其他工位热身动作"
+            } %}
             <select id="exerciseSelect" class="select">
                 {% for exercise_id, meta in exercises.items() %}
-                    <option value="{{ exercise_id }}">{{ meta.label }}</option>
+                    <option value="{{ exercise_id }}">{{ warmup_labels.get(exercise_id, meta.label) }}</option>
                 {% endfor %}
             </select>
 
