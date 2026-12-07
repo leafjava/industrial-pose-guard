@@ -70,6 +70,7 @@ class SafetyRule:
         self.name = str(spec.get("name", self.id))
         self.severity = str(spec.get("severity", "medium"))
         self.message = str(spec["message"])
+        self.enabled = bool(spec.get("enabled", True))
         self.duration = float(spec.get("duration_seconds", 0.0))
         self.cooldown = float(spec.get("cooldown_seconds", default_cooldown))
         self.keypoint_confidence = keypoint_confidence
@@ -130,25 +131,46 @@ class SafetyRule:
     def _body_height(self, pose: PersonPose) -> float:
         return max(1.0, pose.bbox[3] - pose.bbox[1])
 
+    def _presence_anchor(
+        self,
+        pose: PersonPose,
+        frame_size: Tuple[int, int],
+    ) -> Optional[Tuple[float, float]]:
+        """取人员在工位中的代表位置：优先使用画面内的髋部中点，半身入镜时自动回退到肩部中点或鼻部。"""
+        width, height = frame_size
+        left_hip = self._keypoint(pose, "left_hip")
+        right_hip = self._keypoint(pose, "right_hip")
+        if left_hip is not None and right_hip is not None:
+            hip_mid = ((left_hip[0] + right_hip[0]) / 2.0, (left_hip[1] + right_hip[1]) / 2.0)
+            # 髋部如果贴在画面最底边（半身坐姿常见伪点），改用肩部中点避免误判离岗。
+            if 0.0 <= hip_mid[0] <= width and 0.0 <= hip_mid[1] <= height * 0.96:
+                return hip_mid
+        left_sh = self._keypoint(pose, "left_shoulder")
+        right_sh = self._keypoint(pose, "right_shoulder")
+        if left_sh is not None and right_sh is not None:
+            return ((left_sh[0] + right_sh[0]) / 2.0, (left_sh[1] + right_sh[1]) / 2.0)
+        nose = self._keypoint(pose, "nose")
+        if nose is not None:
+            return nose
+        return bbox_center(pose.bbox)
+
     def _person_at_station(self, pose: PersonPose, frame_size: Tuple[int, int]) -> Tuple[bool, float]:
         """人还在不在工位上。
 
-        用髋部中点判断，落在绿色作业区里、或离作业区边界不到 ``presence_margin``
-        都算还在。人已经走出工位时，手部的几条规则就不该再喊——那是
-        「人员离开工位」该说的话。
+        优先看画面内髋部中点，半身入镜时回退到肩部中点；落在绿色作业区里、
+        或离作业区边界不到 ``presence_margin`` 都算还在。人已经走出工位时，
+        手部的几条规则就不该再喊——那是「人员离开工位」该说的话。
         """
         work = self.zones.work
         if work is None:
             return True, 0.0
         width, height = frame_size
         polygon = work.scaled(width, height)
-        left_hip = self._keypoint(pose, "left_hip")
-        right_hip = self._keypoint(pose, "right_hip")
-        if left_hip is None or right_hip is None:
+        anchor = self._presence_anchor(pose, frame_size)
+        if anchor is None:
             return True, 0.0
-        hip_mid = ((left_hip[0] + right_hip[0]) / 2.0, (left_hip[1] + right_hip[1]) / 2.0)
-        inside, distance = distance_to_polygon(hip_mid, polygon)
-        margin = float(self.spec.get("presence_margin", 0.05)) * width
+        inside, distance = distance_to_polygon(anchor, polygon)
+        margin = float(self.spec.get("presence_margin", 0.06)) * width
         return (inside or distance <= margin), distance
 
 
@@ -687,32 +709,33 @@ class SingleFootRaisedRule(SafetyRule):
 
 
 class PersonAbsenceRule(SafetyRule):
-    """人员离开工位。
+    """人员离开工位（工位级判定）。
 
-    两种情况都算：人还在画面里但走出了绿色工位框；或者整条跟踪从画面里消失。
-    这是唯一一条不看单帧条件、而是看「人还在不在」的规则。
+    两种情况都算：工位上无人落在绿色作业区（人走出绿框，或整个人离开画面）。
+    按工位整体判定而非按历史 track_id 各自计时，避免 ByteTrack 换 ID 时
+    旧跟踪号在后台反复误报「人员已离开工位」；半身坐姿时自动回退到肩部中点。
     """
 
     exclusive_group = "presence"
 
     def __init__(self, spec, keypoint_confidence, default_cooldown, zones=None):
         super().__init__(spec, keypoint_confidence, default_cooldown, zones)
-        self._absent_since: Dict[int, Optional[float]] = {}
-        self._last_seen: Dict[int, float] = {}
-        self._last_alert_at: Dict[int, float] = {}
+        self._ever_seen: bool = False
+        self._absent_since: Optional[float] = None
+        self._last_alert_at: Optional[float] = None
+        self._last_track_id: int = 0
+
+    def reset_state(self) -> None:
+        self._ever_seen = False
+        self._absent_since = None
+        self._last_alert_at = None
+        self._last_track_id = 0
 
     def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
         return Condition(False, {"reason": "由人员缺席判定统一处理"})
 
     def expire_tracks(self, active_track_ids: Set[int], now: Optional[float] = None) -> None:
-        moment = now if now is not None else time.monotonic()
-        stale_before = moment - 120.0
-        for track_id in list(self._absent_since):
-            seen = self._last_seen.get(track_id)
-            if seen is not None and seen < stale_before:
-                self._absent_since.pop(track_id, None)
-                self._last_seen.pop(track_id, None)
-                self._last_alert_at.pop(track_id, None)
+        return None
 
     def check_absence(
         self,
@@ -726,61 +749,57 @@ class PersonAbsenceRule(SafetyRule):
             return []
         width, height = frame_size
         polygon = work.scaled(width, height)
-        margin_px = float(self.spec.get("presence_margin", 0.06)) * width
-        by_id = {pose.track_id: pose for pose in poses}
+        margin_px = float(self.spec.get("presence_margin", 0.08)) * width
+        pose_list = list(poses)
 
-        alerts: List[Alert] = []
-        candidates = set(self._absent_since) | set(self._last_seen) | set(active_ids)
-        for track_id in candidates:
-            if track_id in active_ids:
-                pose = by_id.get(track_id)
-                if pose is None:
-                    continue
-                hip = self._keypoint(pose, "left_hip")
-                other = self._keypoint(pose, "right_hip")
-                if hip is None or other is None:
-                    continue
-                hip_mid = ((hip[0] + other[0]) / 2.0, (hip[1] + other[1]) / 2.0)
-                inside, distance = distance_to_polygon(hip_mid, polygon)
-                self._last_seen[track_id] = now
+        # 只要当前画面里有任何人的锚点（髋部中点 / 半身时肩部中点）在绿框或容差内，工位就是有人在岗。
+        for pose in pose_list:
+            self._ever_seen = True
+            self._last_track_id = pose.track_id
+            anchors: List[Tuple[float, float]] = []
+            primary = self._presence_anchor(pose, frame_size)
+            if primary is not None:
+                anchors.append(primary)
+            left_sh = self._keypoint(pose, "left_shoulder")
+            right_sh = self._keypoint(pose, "right_shoulder")
+            if left_sh is not None and right_sh is not None:
+                anchors.append(((left_sh[0] + right_sh[0]) / 2.0, (left_sh[1] + right_sh[1]) / 2.0))
+            for pt in anchors:
+                inside, distance = distance_to_polygon(pt, polygon)
                 if inside or distance <= margin_px:
-                    self._absent_since[track_id] = None
-                    continue
-                if self._absent_since.get(track_id) is None:
-                    self._absent_since[track_id] = now
-            else:
-                last_seen = self._last_seen.get(track_id)
-                if last_seen is None:
-                    continue
-                if self._absent_since.get(track_id) is None:
-                    self._absent_since[track_id] = last_seen
+                    self._absent_since = None
+                    return []
 
-            since = self._absent_since.get(track_id)
-            if since is None:
-                continue
-            duration = now - since
-            last_alert = self._last_alert_at.get(track_id)
-            cooled = last_alert is None or now - last_alert >= self.cooldown
-            if duration >= self.duration and cooled:
-                self._last_alert_at[track_id] = now
-                self._absent_since[track_id] = None
-                details = {
-                    "absent_seconds": round(duration, 2),
-                    "presence_margin_px": round(margin_px, 1),
-                    "left_frame": track_id not in active_ids,
-                }
-                alerts.append(
-                    Alert(
-                        rule_id=self.id,
-                        rule_type=self.type,
-                        rule_name=self.name,
-                        severity=self.severity,
-                        track_id=track_id,
-                        message=self.message_for(details),
-                        details=details,
-                    )
+        # 画面里没人，且之前也从未检测到人：等待首次入岗，不空跑误报。
+        if not pose_list and not self._ever_seen:
+            return []
+
+        if self._absent_since is None:
+            self._absent_since = now
+            return []
+
+        duration = now - self._absent_since
+        cooled = self._last_alert_at is None or (now - self._last_alert_at) >= self.cooldown
+        if duration >= self.duration and cooled:
+            self._last_alert_at = now
+            self._absent_since = None
+            details = {
+                "absent_seconds": round(duration, 2),
+                "presence_margin_px": round(margin_px, 1),
+                "left_frame": len(pose_list) == 0,
+            }
+            return [
+                Alert(
+                    rule_id=self.id,
+                    rule_type=self.type,
+                    rule_name=self.name,
+                    severity=self.severity,
+                    track_id=self._last_track_id,
+                    message=self.message_for(details),
+                    details=details,
                 )
-        return alerts
+            ]
+        return []
 
 
 def _label(value: object) -> str:
@@ -817,9 +836,34 @@ class RuleEngine:
         self.rules: List[SafetyRule] = [
             RULE_TYPES[str(spec["type"])](spec, keypoint_confidence, default_cooldown, self.zones)
             for spec in rules
-            if spec.get("enabled", True)
+            if str(spec.get("type", "")) in RULE_TYPES
         ]
         self._states: Dict[Tuple[int, str], TemporalState] = {}
+
+    def set_rule_enabled(self, rule_id: str, enabled: bool) -> bool:
+        """动态开启或关闭某条监测规则，同时重置该规则的计时状态避免残留误报。"""
+        for rule in self.rules:
+            if rule.id == rule_id:
+                rule.enabled = bool(enabled)
+                rule.spec["enabled"] = rule.enabled
+                if not rule.enabled:
+                    for key in [k for k in self._states if k[1] == rule_id]:
+                        del self._states[key]
+                    if isinstance(rule, PersonAbsenceRule):
+                        rule.reset_state()
+                return True
+        return False
+
+    def rules_state(self) -> List[Dict[str, Any]]:
+        return [
+            {
+                "id": rule.id,
+                "name": rule.name,
+                "severity": rule.severity,
+                "enabled": rule.enabled,
+            }
+            for rule in self.rules
+        ]
 
     # ───────────── 判定 ─────────────
 
@@ -837,6 +881,8 @@ class RuleEngine:
         for pose in pose_list:
             alerts.extend(self.evaluate(pose, frame_size, now, objects))
         for rule in self.rules:
+            if not rule.enabled:
+                continue
             if isinstance(rule, PersonAbsenceRule):
                 alerts.extend(rule.check_absence(pose_list, active_ids, now, frame_size))
         return alerts
@@ -850,7 +896,7 @@ class RuleEngine:
     ) -> List[Alert]:
         results: List[Tuple[SafetyRule, Condition]] = []
         for rule in self.rules:
-            if isinstance(rule, PersonAbsenceRule):
+            if not rule.enabled or isinstance(rule, PersonAbsenceRule):
                 continue
             try:
                 results.append((rule, rule.condition(pose, frame_size, objects, now)))

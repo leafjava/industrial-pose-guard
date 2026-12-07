@@ -70,6 +70,13 @@ def main() -> int:
     listing = client.get("/safety/api/events?limit=5").get_json()
     check("events 接口返回数组", isinstance(listing, list))
 
+    rules_resp = client.get("/safety/api/rules").get_json()
+    check("rules 接口返回规则列表", len(rules_resp.get("rules") or []) >= 14)
+    toggle_off = client.post("/safety/api/rules/missing_safety_helmet", json={"enabled": False}).get_json()
+    check("单条规则关闭成功", toggle_off.get("ok") is True and toggle_off.get("enabled") is False)
+    toggle_on = client.post("/safety/api/rules/missing_safety_helmet", json={"enabled": True}).get_json()
+    check("单条规则重新开启成功", toggle_on.get("ok") is True and toggle_on.get("enabled") is True)
+
     print("\n=== 事件字段 ===")
     store = EventStore(CONFIG["alerts"]["database"])
     from src.pipeline_safety.types import Alert

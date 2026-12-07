@@ -139,7 +139,7 @@
       "name": "手臂伸入上方区域",
       "severity": "high",
       "exclusive_group": "hands",
-      "raise_ratio": 0.02,
+      "raise_ratio": 0.16,
       "duration_seconds": 1.5,
       "cooldown_seconds": 8.0,
       "message": "请注意，手臂进入上方区域，请放下手臂"
@@ -195,8 +195,8 @@
       "name": "人员离开工位",
       "severity": "high",
       "exclusive_group": "presence",
-      "presence_margin": 0.05,
-      "duration_seconds": 1.5,
+      "presence_margin": 0.08,
+      "duration_seconds": 1.8,
       "cooldown_seconds": 8.0,
       "message": "请注意，人员已离开工位"
     },

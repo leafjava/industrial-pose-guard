@@ -970,6 +970,125 @@ body.kiosk .feed-item {
 }
 
 /* --------------------------------------------------------------------------
+   监测项目开关（演示/现场可随时勾选启停单条告警）
+   -------------------------------------------------------------------------- */
+.rule-switch-card {
+    padding-bottom: var(--sp-3);
+}
+
+.rule-switch-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rule-switch-count {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--b-600, #2563eb);
+    background: var(--b-50, #eff6ff);
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+}
+
+.rule-switch-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.link-btn {
+    background: none;
+    border: 0;
+    padding: 2px 5px;
+    border-radius: var(--r-xs, 4px);
+    font-size: 12px;
+    color: var(--text-3, #64748b);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.link-btn:hover {
+    background: var(--surface-2, #f1f5f9);
+    color: var(--text, #0f172a);
+}
+
+.rule-switches {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0 var(--sp-4, 16px) 2px;
+}
+
+.rule-switches[hidden] {
+    display: none;
+}
+
+.rule-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--line, #e2e8f0);
+    background: var(--surface-2, #f8fafc);
+    color: var(--text-3, #94a3b8);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.rule-chip:hover {
+    border-color: var(--n-300, #cbd5e1);
+    color: var(--text-2, #475569);
+}
+
+.rule-chip-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--n-300, #cbd5e1);
+    flex: none;
+}
+
+.rule-chip-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rule-chip.is-on {
+    background: #ffffff;
+    border-color: #bfdbfe;
+    color: var(--text, #0f172a);
+}
+
+.rule-chip.is-on .rule-chip-dot {
+    background: #10b981;
+}
+
+.rule-chip.is-on[data-severity="critical"] {
+    border-color: #fecaca;
+}
+
+.rule-chip.is-on[data-severity="critical"] .rule-chip-dot {
+    background: #ef4444;
+}
+
+.rule-chip:not(.is-on) .rule-chip-name {
+    text-decoration: line-through;
+    opacity: 0.72;
+}
+
+body.kiosk .rule-switch-card {
+    display: none;
+}
+
+/* --------------------------------------------------------------------------
    窄屏
    -------------------------------------------------------------------------- */
 @media (max-width: 1180px) {

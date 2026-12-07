@@ -192,6 +192,28 @@ def main() -> int:
     show("单脚离地", fired)
     expect("单脚离地", fired, "single_foot_raised")
 
+    # 12) 半身坐姿在绿框内 + ByteTrack 切换 track_id（1 -> 2）绝不能误报「人员离开工位」
+    fresh_engine()
+    now = 3000.0
+    fired = []
+    seated_t1 = make_pose(track_id=1, hip_l=(461, 718), hip_r=(563, 718))
+    seated_t2 = make_pose(track_id=2, hip_l=(461, 718), hip_r=(563, 718))
+    for i in range(40):
+        now += 0.1
+        p = seated_t1 if i < 15 else seated_t2
+        for alert in ENGINE.evaluate_frame([p], FRAME, now):
+            fired.append((alert.rule_id, alert.message, 0.0))
+    show("半身在岗 + 换 track_id（不该报离岗）", fired)
+    if any(r == "person_left_station" for r, _, _ in fired):
+        failures.append("半身在岗换 track_id 误报了 person_left_station")
+
+    # 13) 动态关闭某条规则后，该规则不再报警，其他规则正常报警
+    fresh_engine()
+    ENGINE.set_rule_enabled("hand_near_head", False)
+    fired = run(make_pose(wrist_l=(470, 165)), 4.0)
+    if any(r == "hand_near_head" for r, _, _ in fired):
+        failures.append("动态关闭 hand_near_head 后仍然触发了告警")
+
     print("\n" + "=" * 60)
     if failures:
         print("失败：")

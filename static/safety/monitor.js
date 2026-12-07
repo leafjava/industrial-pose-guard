@@ -36,6 +36,12 @@
     var legendList = $("legendList");
     var legendToggle = $("legendToggle");
     var linkPill = $("linkState");
+    var ruleSwitchesEl = $("ruleSwitches");
+    var ruleSwitchCount = $("ruleSwitchCount");
+    var rulesAllOnBtn = $("rulesAllOnBtn");
+    var rulesAllOffBtn = $("rulesAllOffBtn");
+    var rulesFoldBtn = $("rulesFoldBtn");
+    var ruleItems = [];
 
     var CAPTURE_INTERVAL_MS = 250;   // 4 fps 上传帧，平衡延迟与负载
     var MAX_CAPTURE_WIDTH = 960;     // 缩到 960 宽，推理够用
@@ -488,6 +494,96 @@
         }).join("");
     }
 
+    /* ------------------------------------------------------------ 监测项目开关 */
+
+    async function loadRules() {
+        if (!ruleSwitchesEl) return;
+        try {
+            var response = await fetch("/safety/api/rules");
+            if (!response.ok) return;
+            var data = await response.json();
+            ruleItems = data.rules || [];
+            renderRuleSwitches();
+        } catch (err) {
+            /* 不影响主监测流程 */
+        }
+    }
+
+    function renderRuleSwitches() {
+        if (!ruleSwitchesEl) return;
+        var enabledCount = ruleItems.filter(function (item) { return !!item.enabled; }).length;
+        if (ruleSwitchCount) {
+            ruleSwitchCount.textContent = enabledCount + "/" + ruleItems.length;
+        }
+        ruleSwitchesEl.innerHTML = ruleItems.map(function (item) {
+            var on = !!item.enabled;
+            var sev = item.severity === "critical" ? "critical" : "high";
+            return '<button type="button" class="rule-chip' + (on ? " is-on" : "") + '" ' +
+                'data-rule-id="' + esc(item.id) + '" data-severity="' + sev + '" ' +
+                'aria-pressed="' + (on ? "true" : "false") + '" ' +
+                'title="' + (on ? "点击暂停此项监测" : "点击开启此项监测") + '">' +
+                '<span class="rule-chip-dot" aria-hidden="true"></span>' +
+                '<span class="rule-chip-name">' + esc(item.name) + "</span>" +
+                "</button>";
+        }).join("");
+
+        var chips = ruleSwitchesEl.querySelectorAll(".rule-chip");
+        chips.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                var id = btn.getAttribute("data-rule-id");
+                var current = ruleItems.find(function (r) { return r.id === id; });
+                if (!current) return;
+                toggleSingleRule(id, !current.enabled);
+            });
+        });
+    }
+
+    async function toggleSingleRule(ruleId, nextEnabled) {
+        ruleItems = ruleItems.map(function (r) {
+            return r.id === ruleId ? Object.assign({}, r, { enabled: nextEnabled }) : r;
+        });
+        renderRuleSwitches();
+        try {
+            var response = await fetch("/safety/api/rules/" + encodeURIComponent(ruleId), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ enabled: !!nextEnabled })
+            });
+            if (response.ok) {
+                var data = await response.json();
+                if (data.rules) {
+                    ruleItems = data.rules;
+                    renderRuleSwitches();
+                }
+            }
+        } catch (err) {
+            loadRules();
+        }
+    }
+
+    async function toggleAllRules(enabled) {
+        ruleItems = ruleItems.map(function (r) {
+            return Object.assign({}, r, { enabled: !!enabled });
+        });
+        renderRuleSwitches();
+        try {
+            var response = await fetch("/safety/api/rules", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ enabled: !!enabled })
+            });
+            if (response.ok) {
+                var data = await response.json();
+                if (data.rules) {
+                    ruleItems = data.rules;
+                    renderRuleSwitches();
+                }
+            }
+        } catch (err) {
+            loadRules();
+        }
+    }
+
     /* ------------------------------------------------------------ 播报状态 */
 
     async function pollSpeaker() {
@@ -579,8 +675,23 @@
             new ResizeObserver(resizeCanvas).observe(panel);
         }
         loadConfig();
+        loadRules();
         refreshEvents();
         pollSpeaker();
+        if (rulesAllOnBtn) {
+            rulesAllOnBtn.addEventListener("click", function () { toggleAllRules(true); });
+        }
+        if (rulesAllOffBtn) {
+            rulesAllOffBtn.addEventListener("click", function () { toggleAllRules(false); });
+        }
+        if (rulesFoldBtn && ruleSwitchesEl) {
+            rulesFoldBtn.addEventListener("click", function () {
+                var nextHidden = !ruleSwitchesEl.hidden;
+                ruleSwitchesEl.hidden = nextHidden;
+                rulesFoldBtn.textContent = nextHidden ? "展开" : "收起";
+                rulesFoldBtn.setAttribute("aria-expanded", nextHidden ? "false" : "true");
+            });
+        }
         setInterval(refreshEvents, EVENTS_POLL_MS);
         setInterval(pollSpeaker, SPEAKER_POLL_MS);
         setInterval(function () {

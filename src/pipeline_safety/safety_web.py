@@ -151,11 +151,11 @@ def create_blueprint(config: dict[str, Any]) -> Blueprint:
                         "name": rule.get("name", rule.get("id")),
                         "type": rule.get("type"),
                         "severity": rule.get("severity", "medium"),
+                        "enabled": bool(rule.get("enabled", True)),
                         "duration_seconds": rule.get("duration_seconds", 0.0),
                         "cooldown_seconds": rule.get("cooldown_seconds", 0.0),
                     }
                     for rule in rules_cfg
-                    if rule.get("enabled", True)
                 ],
                 "alerts": {
                     "voice_enabled": bool(config.get("alerts", {}).get("voice_enabled", True)),
@@ -164,6 +164,69 @@ def create_blueprint(config: dict[str, Any]) -> Blueprint:
                 },
             }
         )
+
+    def _rules_state_payload() -> list[dict[str, Any]]:
+        monitor = monitor_state["instance"]
+        if monitor is not None:
+            return monitor.engine.rules_state()
+        return [
+            {
+                "id": str(rule.get("id", "")),
+                "name": str(rule.get("name", rule.get("id", ""))),
+                "severity": str(rule.get("severity", "medium")),
+                "enabled": bool(rule.get("enabled", True)),
+            }
+            for rule in rules_cfg
+        ]
+
+    @bp.route("/api/rules", methods=["GET"])
+    def rules_list():
+        """返回全部监测项目的实时开关状态（不含内部阈值或耗时）。"""
+        return jsonify({"rules": _rules_state_payload()})
+
+    @bp.route("/api/rules", methods=["POST"])
+    def rules_batch_toggle():
+        """批量开关监测项目：支持 {enabled: bool} 或 {enabled_ids: [str]}。"""
+        body = request.get_json(silent=True) or {}
+        monitor = monitor_state["instance"]
+        if "enabled_ids" in body and isinstance(body["enabled_ids"], list):
+            wanted = {str(item) for item in body["enabled_ids"]}
+            for rule in rules_cfg:
+                rid = str(rule.get("id", ""))
+                state = rid in wanted
+                rule["enabled"] = state
+                if monitor is not None:
+                    monitor.engine.set_rule_enabled(rid, state)
+        elif "enabled" in body:
+            state = bool(body["enabled"])
+            for rule in rules_cfg:
+                rid = str(rule.get("id", ""))
+                rule["enabled"] = state
+                if monitor is not None:
+                    monitor.engine.set_rule_enabled(rid, state)
+        else:
+            return jsonify({"status": "error", "detail": "请传入 enabled 或 enabled_ids"}), 400
+        return jsonify({"ok": True, "rules": _rules_state_payload()})
+
+    @bp.route("/api/rules/<rule_id>", methods=["POST"])
+    def rule_toggle(rule_id: str):
+        """单条监测项目实时开启/关闭，下一帧立即生效，无需重启服务。"""
+        body = request.get_json(silent=True) or {}
+        if "enabled" not in body:
+            return jsonify({"status": "error", "detail": "缺少 enabled 字段"}), 400
+        state = bool(body["enabled"])
+        found = False
+        for rule in rules_cfg:
+            if str(rule.get("id", "")) == rule_id:
+                rule["enabled"] = state
+                found = True
+                break
+        monitor = monitor_state["instance"]
+        if monitor is not None:
+            found = monitor.engine.set_rule_enabled(rule_id, state) or found
+        if not found:
+            return jsonify({"status": "error", "detail": "未找到对应监测项目"}), 404
+        return jsonify({"ok": True, "rule_id": rule_id, "enabled": state, "rules": _rules_state_payload()})
 
     @bp.route("/api/speaker", methods=["GET"])
     def speaker_status():
