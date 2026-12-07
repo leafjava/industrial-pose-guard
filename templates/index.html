@@ -477,8 +477,21 @@
             try {
                 mediaStream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
                 cameraPreview.srcObject = mediaStream;
+                if (!cameraPreview.videoWidth) {
+                    await new Promise((resolve) => {
+                        const done = () => resolve();
+                        cameraPreview.addEventListener("loadedmetadata", done, { once: true });
+                        window.setTimeout(done, 1500);
+                    });
+                }
                 setCameraPill("摄像头已就绪", "good");
-                cameraStatus.textContent = "摄像头已开启。站到画面中间，然后开始训练。";
+                cameraStatus.textContent = "摄像头已开启。站到画面中间，然后点击「开始训练」。";
+                if (!activeSessionId) {
+                    primaryCue.textContent = "摄像头已就绪，点击右侧「开始训练」。";
+                    primaryCueOverlay.textContent = "摄像头已就绪，点击右侧「开始训练」。";
+                    secondaryCue.textContent = "请让动作部位完整入镜（如二头弯举需拍到肩、肘、腕）。";
+                    secondaryCueOverlay.textContent = "请让动作部位完整入镜（如二头弯举需拍到肩、肘、腕）。";
+                }
             } catch (error) {
                 setCameraPill("摄像头不可用", "alert");
                 cameraStatus.textContent = "摄像头权限被拒绝，或者当前设备无法访问摄像头。";
@@ -529,8 +542,10 @@
 
             frameInFlight = true;
             try {
-                frameCanvas.width = cameraPreview.videoWidth;
-                frameCanvas.height = cameraPreview.videoHeight;
+                const maxW = 640;
+                const scale = cameraPreview.videoWidth > maxW ? maxW / cameraPreview.videoWidth : 1;
+                frameCanvas.width = Math.round(cameraPreview.videoWidth * scale);
+                frameCanvas.height = Math.round(cameraPreview.videoHeight * scale);
                 canvasContext.drawImage(cameraPreview, 0, 0, frameCanvas.width, frameCanvas.height);
                 const imageData = frameCanvas.toDataURL("image/jpeg", 0.72);
                 const response = await fetch("/api/session/frame", {
@@ -570,6 +585,12 @@
             await ensureSession();
             setButtonState("running");
             setCameraPill("训练进行中", "good");
+            setBadgeState("warn", "识别中");
+            statusText.textContent = "识别中";
+            primaryCue.textContent = "正在分析姿态，请保持动作部位完整入镜…";
+            primaryCueOverlay.textContent = "正在分析姿态，请保持动作部位完整入镜…";
+            secondaryCue.textContent = exerciseTip.textContent || "系统正在实时检测你的动作节奏。";
+            secondaryCueOverlay.textContent = exerciseTip.textContent || "系统正在实时检测你的动作节奏。";
             cameraStatus.textContent = "训练进行中。系统会每隔几百毫秒更新一次识别和纠错。";
             startFrameLoop();
         }
