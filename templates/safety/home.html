@@ -4,14 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f8fafc">
-    <meta name="description" content="流水线高危作业安全看护：现场放一台摄像头、一只喇叭，危险动作当场喊出来，每次提醒留记录。">
-    <title>工位安全看护 · {{ camera_name }}</title>
+    <meta name="description" content="流水线高危作业 · 面向工业现场的 AI 姿态监测与实时语音预警系统。YOLO Pose + 独立 PPE 模型 + 6 类风险规则引擎，毫秒级语音预警 + 事件留档。">
+    <title>流水线高危作业 · 姿态监测与实时语音预警</title>
     <link rel="stylesheet" href="/static/safety/design-system.css">
     <link rel="stylesheet" href="/static/safety/home.css">
     <link rel="stylesheet" href="/static/safety/console.css">
+    <link rel="stylesheet" href="/static/safety/certification.css">
+    <link rel="stylesheet" href="/static/safety/coach.css">
+    <link rel="stylesheet" href="/static/safety/ghost-coach.css">
 </head>
 <body>
 
+<!-- ══════════════════════ NAV ══════════════════════ -->
 <header class="nav">
     <div class="shell nav-inner">
         <a href="/" class="brand">
@@ -22,27 +26,29 @@
                 </svg>
             </span>
             Industrial Pose Guard
-            <span class="brand-sub">工位安全实时看护</span>
+            <span class="brand-sub">高危作业姿态安全防护</span>
         </a>
 
         <nav class="nav-links" aria-label="页面导航">
-            <a href="#two-things">老板只看两件事</a>
-            <a href="#scenarios">看护场景</a>
-            <a href="#division">现场怎么装</a>
+            <a href="#capability">能力闭环</a>
+            <a href="#rules">6 类规则</a>
+            <a href="#engine">识别引擎</a>
+            <a href="#privacy">离线与隐私</a>
         </nav>
 
         <div class="nav-cta">
-            <a href="/safety/monitor" class="btn btn-primary">
-                打开实时监测
+            <a href="/safety/monitor" class="btn btn-ghost">实时监测</a>
+            <a href="/safety/events" class="btn btn-primary">
+                事件中心
                 <svg class="arw" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/></svg>
             </a>
-            <a href="/safety/events" class="btn btn-ghost">事件中心</a>
         </div>
     </div>
 </header>
 
 <main>
 
+<!-- ══════════════════════ HERO ══════════════════════ -->
 <section class="hero">
     <div class="bg-aurora" aria-hidden="true"></div>
     <div class="bg-grid" aria-hidden="true"></div>
@@ -51,41 +57,42 @@
         <div class="hero-copy">
             <span class="hero-badge">
                 <span class="dot" aria-hidden="true"></span>
-                工位实时看护 · <b>当场喊话 · 事后可查</b>
+                工业现场 AI · <b>视觉 + 语音 双链路</b>
             </span>
 
-            <h1>一台摄像头，一只喇叭，<br><em class="grad-text">看住工位风险</em></h1>
+            <h1>作业现场，<br><em class="grad-text">看得见的预警</em></h1>
 
-            <p class="hero-sub">不买算法 · 不配规则 · 现场当场提醒</p>
+            <p class="hero-sub">实时监测 · 实时语音 · 实时留档 · 离线优先</p>
 
             <p class="hero-copytext">
-                面向工厂与刚建产线的负责人：工位上只需要放一台摄像头和一只喇叭。
-                系统自动识别危险动作与作业异常，<strong>喇叭当场喊出纠正短句</strong>，
-                并把工位、事项与依据留成可核对的事件记录。
+                通过固定摄像头识别作业人员的 17 点姿态，独立 PPE 模型判定安全帽佩戴情况，
+                配合 <strong>14 类风险规则</strong> 在违规动作成立时立刻用喇叭喊出来，
+                并把事件完整留档供安全员复核。<strong>全部本地推理，原始视频不长期保存</strong>。
             </p>
 
             <div class="hero-actions">
                 <a href="/safety/monitor" class="btn btn-primary btn-lg">
-                    打开实时监测
+                    实时监测体验
                     <svg class="arw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/></svg>
                 </a>
                 <a href="/safety/events" class="btn btn-success btn-lg">
-                    查看事件记录
+                    事件中心
                     <svg class="arw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/></svg>
                 </a>
             </div>
 
             <div class="hero-meta">
-                <span>当前工位：<b>{{ camera_name }}</b></span>
-                <span>看护项目：<b>{{ rules_count }}</b> 项</span>
-                <span>现场喇叭：<b>实时播报</b></span>
+                <span><b>{{ rules_count }}</b> 个已启用规则 / 共 {{ rules_total }} 个</span>
+                <span><b>{{ camera_name }}</b></span>
+                <span>v{{ version }}</span>
             </div>
         </div>
 
-        <aside class="hero-visual" aria-label="工位状态摘要">
+        <aside class="hero-visual" aria-label="实时告警预览">
             <div class="hv-chrome">
-                <div class="hv-chip">● {{ camera_name }}</div>
-                <div class="hv-chip">实时看护</div>
+                <div class="hv-chip">● 监测中</div>
+                <div class="hv-chip">{{ camera_name }}</div>
+                <div class="hv-chip mono">v{{ version }}</div>
             </div>
             <div class="hv-canvas-wrap">
                 <div class="hv-placeholder" aria-hidden="true">
@@ -93,113 +100,235 @@
                         <rect x="3" y="6" width="13" height="12" rx="2"/>
                         <path d="m22 8-6 4 6 4z"/>
                     </svg>
-                    <span>进入实时监测即可查看工位画面与红/绿/黄区域</span>
+                    <span>实时摄像头预览 · 进入 /monitor 启动</span>
                 </div>
             </div>
             <div class="hv-hud">
                 <div class="hv-hud-top">
                     <div class="hv-stat">
                         <span class="hv-count" data-stat="critical">--</span>
-                        <span class="label">紧急待确认</span>
+                        <span class="label">严重告警</span>
                     </div>
                     <div class="hv-stat">
                         <span class="hv-count" data-stat="high">--</span>
-                        <span class="label">提醒待确认</span>
+                        <span class="label">高风险</span>
                     </div>
                     <div class="hv-stat">
                         <span class="hv-count" data-stat="open">--</span>
-                        <span class="label">待确认总数</span>
+                        <span class="label">待确认</span>
                     </div>
                 </div>
                 <div class="hv-divider"></div>
                 <div class="hv-foot">
-                    <span class="hv-cue">最近一次播报：<em id="lastAlert">暂无</em></span>
+                    <span class="hv-cue">上一次告警：<em id="lastAlert">暂无</em></span>
                 </div>
             </div>
         </aside>
     </div>
 </section>
 
-<section class="section" id="two-things">
+<!-- ══════════════════════ 能力闭环 ══════════════════════ -->
+<section class="section" id="capability">
     <div class="shell">
         <header class="section-head">
-            <span class="eyebrow">直观验收</span>
-            <h2>老板只需要确认两件事</h2>
-            <p>不需要懂算法，也不需要自己调参数，看画面和听喇叭就行。</p>
+            <span class="eyebrow">处理流程</span>
+            <h2>从画面到告警的五步闭环</h2>
+            <p>视频采集 → 人员 / 姿态 / PPE 检测 → 风险规则判断 → 持续时间与运动量确认 → 语音预警与事件留档</p>
         </header>
 
-        <div class="feat-grid">
-            <article class="card">
-                <div class="card-title"><span class="ei-icon alert">1</span>工位上有没有危险动作</div>
-                <p class="card-desc">画面上绿框标出作业区、黄框标出双手操作位、红框标出危险区；出现危险动作时人员标红，并直接展示一句提醒短话与提醒次数。</p>
+        <div class="lanes">
+            <article class="lane">
+                <div class="lane-head"><span class="lane-tag">01</span><h3>视频采集</h3></div>
+                <ol class="lane-steps">
+                    <li class="lane-step"><span>USB / 内置 / RTSP / 视频文件</span></li>
+                    <li class="lane-step"><span>断流检测 + 自动重连</span></li>
+                    <li class="lane-step"><span>按工位归一化坐标</span></li>
+                </ol>
             </article>
-            <article class="card">
-                <div class="card-title"><span class="ei-icon good">2</span>喇叭有没有当场喊出来</div>
-                <p class="card-desc">画面出现提醒的同时，工位喇叭当场播报同一句纠正指令；喊完自动记进事件中心，事后随时查到工位、事项、级别与现场依据。</p>
+            <article class="lane">
+                <div class="lane-head"><span class="lane-tag">02</span><h3>检测 + 跟踪</h3></div>
+                <ol class="lane-steps">
+                    <li class="lane-step"><span>YOLO Pose 17 关键点</span></li>
+                    <li class="lane-step"><span>ByteTrack 跨帧 ID</span></li>
+                    <li class="lane-step"><span>独立 PPE 模型（按帧间隔异步）</span></li>
+                </ol>
+            </article>
+            <article class="lane">
+                <div class="lane-head"><span class="lane-tag">03</span><h3>规则判断</h3></div>
+                <ol class="lane-steps">
+                    <li class="lane-step"><span>14 类规则：姿势 / 区域 / 手部 / 在岗</span></li>
+                    <li class="lane-step"><span>二维投影几何（多边形 + 角度）</span></li>
+                    <li class="lane-step"><span>运动量比较防误报</span></li>
+                </ol>
+            </article>
+            <article class="lane">
+                <div class="lane-head"><span class="lane-tag">04</span><h3>去抖确认</h3></div>
+                <ol class="lane-steps">
+                    <li class="lane-step"><span>连续出现才提醒，不被单帧噪声骗</span></li>
+                    <li class="lane-step"><span>同一个人短时间内不重复喊</span></li>
+                    <li class="lane-step"><span>人离开画面就重新计数</span></li>
+                </ol>
+            </article>
+            <article class="lane">
+                <div class="lane-head"><span class="lane-tag">05</span><h3>语音 + 留档</h3></div>
+                <ol class="lane-steps">
+                    <li class="lane-step"><span>macOS say / Linux espeak / Windows SAPI</span></li>
+                    <li class="lane-step"><span>队列化异步播报</span></li>
+                    <li class="lane-step"><span>SQLite + 可选告警截图</span></li>
+                </ol>
             </article>
         </div>
     </div>
 </section>
 
-<section class="section" id="scenarios">
+<!-- ══════════════════════ 6 类规则 ══════════════════════ -->
+<section class="section" id="rules">
     <div class="shell">
         <header class="section-head">
-            <span class="eyebrow">工位看护范围</span>
-            <h2>三类现场情况，一只喇叭全管住</h2>
-            <p>高危风险必须喊、必须留痕；作业姿势与作业节拍顺带提醒，帮工位养成规范习惯。</p>
+            <span class="eyebrow">规则引擎</span>
+            <h2>开箱即用的 14 类风险规则</h2>
+            <p>每条规则独立配置，可按工位标定。页面和话术都用老板听得懂的说法，不出现阈值和权重。</p>
         </header>
 
         <div class="feat-grid">
             <article class="card">
-                <div class="card-title"><span class="ei-icon critical">!</span>高危与工伤防护</div>
-                <p class="card-desc">手或脚伸进红色危险区、未佩戴安全头盔、疑似跌倒、疑似晕倒、长时间低头静止。跌倒与晕倒标为紧急，升级给现场人员到场确认。</p>
+                <div class="card-title"><span class="ei-icon alert">⚠</span>未佩戴安全头盔</div>
+                <p class="card-desc">看到人、没看到安全帽就提醒。摘帽约 2 秒后喇叭喊「请立即正确佩戴安全头盔」。</p>
             </article>
             <article class="card">
-                <div class="card-title"><span class="ei-icon alert">↺</span>作业姿势规范</div>
-                <p class="card-desc">直腿过度弯腰搬运时提示屈膝挺背；双手操作位缺少一只手时提示双手回到操作位，减少长期腰背劳损与单手误操作。</p>
+                <div class="card-title"><span class="ei-icon alert">⤵</span>过度弯腰</div>
+                <p class="card-desc">直腿弯腰搬料时提醒屈膝、背部挺直，和「站直停手」不会撞车。</p>
             </article>
             <article class="card">
-                <div class="card-title"><span class="ei-icon warn">⏱</span>作业节拍与在岗提醒</div>
-                <p class="card-desc">双手离开作业区、双手动作停止、手部贴近头部、人员离开工位时，给出清晰可照做的回岗与恢复节拍提示。</p>
+                <div class="card-title"><span class="ei-icon critical">↓</span>疑似跌倒</div>
+                <p class="card-desc">人倒地后不到一秒就升级成紧急告警，喊「请立即检查」，同时推到事件中心。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon warn">☕</span>疑似睡着</div>
+                <p class="card-desc">长时间低头且身体不动，提醒安全员到工位确认人员状态。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon critical">＋</span>疑似晕倒</div>
+                <p class="card-desc">倒地后继续不动会再升级一次，喊「疑似晕倒，请立即救援」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon alert">⛔</span>进入危险区域</div>
+                <p class="card-desc">手或脚伸进画面上的红框就喊，而且分开说：手进去说「手已进入危险区域」，脚进去说「脚已进入危险区域」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon alert">↔</span>双手离开作业区</div>
+                <p class="card-desc">两只手都撤到身侧或背后约 2 秒，喊「请把手放回工位」。人已经走开工位时不重复这条。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon alert">✋</span>双手动作停止</div>
+                <p class="card-desc">人站直、双手停住约 3 秒，喊「请恢复作业节拍」。只看手腕，不和弯腰、倒地叠着报。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon alert">☝</span>单手脱离操作位</div>
+                <p class="card-desc">身前两个黄框里凑不齐两只手约 1.5 秒，喊「请双手回到操作位」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon alert">🚶</span>人员离开工位</div>
+                <p class="card-desc">人走出绿色工位框或走出画面约 1.5 秒，喊「人员已离开工位」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon warn">👂</span>手贴近头部</div>
+                <p class="card-desc">手贴耳朵或脸侧约 1.5 秒，喊「请放下物品并回到作业」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon warn">↻</span>视线离开工位</div>
+                <p class="card-desc">身体不动、头转到一侧约 2 秒，喊「请面向工位」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon warn">🦶</span>单脚离地</div>
+                <p class="card-desc">抬起一只脚约 1.5 秒，喊「请双脚站稳」。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon warn">🙌</span>手臂伸入上方</div>
+                <p class="card-desc">一只手举过肩约 1.5 秒，喊「请放下手臂」。</p>
             </article>
         </div>
     </div>
 </section>
 
-<section class="section" id="division">
+<!-- ══════════════════════ 识别引擎 ══════════════════════ -->
+<section class="section" id="engine">
     <div class="shell">
         <header class="section-head">
-            <span class="eyebrow">现场分工</span>
-            <h2>装上通电就能用</h2>
-            <p>摄像头只送画面，喇叭只播提醒短句，识别判定与事件留档由服务统一完成。</p>
+            <span class="eyebrow">识别引擎</span>
+            <h2>两个模型，三层去抖</h2>
+            <p>YOLO Pose 提供 17 关键点，独立 PPE 模型按帧间隔异步加载；规则引擎用持续时长、同类冷却、跟踪丢失复位三层去抖。</p>
         </header>
 
-        <div class="feat-grid">
-            <article class="card">
-                <div class="card-title"><span class="ei-icon good">厂</span>厂方准备</div>
-                <p class="card-desc">每个工位放一台摄像头、一只喇叭，通电并起好工位名，无需专职算法团队。</p>
+        <div class="engine">
+            <article class="engine-item">
+                <span class="engine-num">01</span>
+                <h3>Ultralytics YOLO Pose</h3>
+                <p>COCO 17 关键点格式 + ByteTrack 跨帧 ID，单帧推理延迟通常 < 30ms（GPU）/ < 80ms（CPU）。</p>
             </article>
-            <article class="card">
-                <div class="card-title"><span class="ei-icon good">服</span>系统负责</div>
-                <p class="card-desc">接收工位画面、识别危险动作与作业异常、当场输出纠正播报，并保存可核对记录与抓拍截图。</p>
+            <article class="engine-item">
+                <span class="engine-num">02</span>
+                <h3>独立 PPE 模型</h3>
+                {% if ppe_enabled %}
+                <p>已加载 <code>{{ ppe_weights }}</code>，按帧间隔（默认 2 帧）异步推理，不抢主路带宽。</p>
+                {% else %}
+                <p>当前未启用 PPE 模型，<code>no_helmet</code> 规则不会触发。如需启用，请在 <code>config/safety/default.json</code> 中设置 <code>ppe_model.enabled=true</code>。</p>
+                {% endif %}
             </article>
-            <article class="card">
-                <div class="card-title"><span class="ei-icon good">人</span>现场处置</div>
-                <p class="card-desc">工人听到喇叭当场调整动作；遇到跌倒、晕倒等紧急告警，由现场负责人或安全员到场确认处置。</p>
+            <article class="engine-item">
+                <span class="engine-num">03</span>
+                <h3>14 类规则引擎</h3>
+                <p>几何 + 运动量双重判定，同一批场景互斥，不会一次喊两句话。</p>
+            </article>
+            <article class="engine-item">
+                <span class="engine-num">04</span>
+                <h3>队列化语音播报</h3>
+                <p>macOS <code>say</code> / Linux <code>espeak</code> / Windows PowerShell SAPI 自动 fallback，后台线程异步播放不阻塞检测循环。</p>
             </article>
         </div>
     </div>
 </section>
 
+<!-- ══════════════════════ 离线与隐私 ══════════════════════ -->
+<section class="section" id="privacy">
+    <div class="shell">
+        <header class="section-head">
+            <span class="eyebrow">部署特性</span>
+            <h2>离线优先 · 隐私默认</h2>
+            <p>整套系统本地推理，原始视频默认不长期保存；只有脱敏后的事件进 SQLite 数据库，可按需配置截图策略。</p>
+        </header>
+
+        <div class="feat-grid">
+            <article class="card">
+                <div class="card-title"><span class="ei-icon good">✓</span>本地推理</div>
+                <p class="card-desc">YOLO Pose + PPE 模型全部在用户电脑或厂区边缘盒子上运行，不需要上传任何画面到云端。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon good">✓</span>事件留档</div>
+                <p class="card-desc">SQLite 记录工位 / 时间 / 风险类型 / 判定依据 / 喇叭有没有喊出来，可在事件中心查询与确认。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon good">✓</span>配置驱动</div>
+                <p class="card-desc">所有区域、时长、等级都在 <code>config/safety/default.json</code> 中声明，部署新工位只需改 JSON。</p>
+            </article>
+            <article class="card">
+                <div class="card-title"><span class="ei-icon good">✓</span>快照可选</div>
+                <p class="card-desc"><code>alerts.save_snapshots</code> 默认开启，仅在告警触发瞬间保存带叠加层的画面供安全员复核。</p>
+            </article>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════ CTA ══════════════════════ -->
 <section class="cta-band">
     <div class="shell cta-band-inner">
         <div>
-            <h2>现在就看 {{ camera_name }} 的实时画面</h2>
-            <p>打开监测页即可看到红、绿、黄区域框与实时语音提醒。</p>
+            <h2>现场已经具备摄像头？</h2>
+            <p>把现有 USB / RTSP 摄像头接入，10 分钟内就能看到第一条告警。</p>
         </div>
         <div class="cta-actions">
-            <a href="/safety/monitor" class="btn btn-primary btn-lg">打开实时监测</a>
-            <a href="/safety/events" class="btn btn-ghost btn-lg">进入事件中心</a>
+            <a href="/safety/monitor" class="btn btn-primary btn-lg">进入实时监测</a>
+            <a href="/safety/events" class="btn btn-ghost btn-lg">查看事件中心</a>
         </div>
     </div>
 </section>
@@ -208,11 +337,12 @@
 
 <footer class="foot">
     <div class="shell foot-inner">
-        <span class="foot-brand">工位安全实时看护</span>
-        <span class="foot-note">系统负责当场提醒与事件留档，不替代急停装置和现场安全员到场确认。</span>
+        <span class="foot-brand">流水线高危作业 · v{{ version }}</span>
+        <span class="foot-note">系统用于辅助风险预警，不能替代安全联锁、急停装置和人工安全管理。</span>
     </div>
 </footer>
 
+<script src="/static/safety/home.js" defer></script>
 <script>
 (async function bootstrapHome() {
   try {
@@ -233,7 +363,7 @@
       document.getElementById('lastAlert').textContent =
         `${last.rule_name} · ${new Date(last.created_at).toLocaleTimeString()}`;
     } else {
-      document.getElementById('lastAlert').textContent = '暂无提醒';
+      document.getElementById('lastAlert').textContent = '暂无告警';
     }
   } catch (err) {
     console.warn('首页统计刷新失败：', err);

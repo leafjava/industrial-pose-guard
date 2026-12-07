@@ -57,5 +57,41 @@ def point_in_bbox(point: Point, box: BBox) -> bool:
     return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
 
 
+def point_to_segment_distance(point: Point, start: Point, end: Point) -> float:
+    """点到线段的最短距离。"""
+    px, py = point
+    ax, ay = start
+    bx, by = end
+    dx = bx - ax
+    dy = by - ay
+    length_squared = dx * dx + dy * dy
+    if length_squared <= 1e-9:
+        return math.hypot(px - ax, py - ay)
+    t = ((px - ax) * dx + (py - ay) * dy) / length_squared
+    t = max(0.0, min(1.0, t))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def distance_to_polygon(point: Point, polygon: Sequence[Point]) -> Tuple[bool, float]:
+    """返回 ``(是否在多边形内, 点到多边形边界的最短距离)``。
+
+    点在多边形内时距离为 0；点在多边形外时给出它离边界有多远，
+    用来判断「手是真的离开了作业区」而不是「压在作业区边界上」。
+    """
+    if point_in_polygon(point, polygon):
+        return True, 0.0
+    count = len(polygon)
+    if count < 2:
+        return False, 0.0
+    best = float("inf")
+    for i in range(count):
+        best = min(best, point_to_segment_distance(point, polygon[i], polygon[(i + 1) % count]))
+    return False, best
+
+
+def point_distance(a: Point, b: Point) -> float:
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
 def boxes_intersect(a: BBox, b: BBox) -> bool:
     return max(a[0], b[0]) <= min(a[2], b[2]) and max(a[1], b[1]) <= min(a[3], b[3])

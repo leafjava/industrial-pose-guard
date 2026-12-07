@@ -11,7 +11,7 @@ from .events import EventStore
 from .types import Alert
 
 
-DEFAULT_CONFIG = str(Path(__file__).resolve().parents[2] / "config" / "default.json")
+DEFAULT_CONFIG = str(Path(__file__).resolve().parents[2] / "config" / "safety" / "default.json")
 
 
 def build_parser() -> argparse.ArgumentParser:

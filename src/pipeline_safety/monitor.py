@@ -3,9 +3,9 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Dict, List, Optional
 
 import cv2
 
@@ -14,6 +14,7 @@ from .events import EventStore
 from .render import draw_scene
 from .rules import RuleEngine
 from .speaker import Speaker
+from .zones import ZoneRegistry, zone_registry_from_config
 
 
 LOGGER = logging.getLogger(__name__)
@@ -45,17 +46,17 @@ class SafetyMonitor:
         self.ppe_interval = max(1, int(ppe_model.get("inference_interval_frames", 2)))
         self._frame_index = 0
         self._ppe_objects = []
+        self.zones: ZoneRegistry = zone_registry_from_config(config)
         self.engine = RuleEngine(
             config["rules"],
             self.keypoint_confidence,
             float(alerts.get("default_cooldown_seconds", 8.0)),
+            self.zones,
         )
         self.store = EventStore(str(alerts["database"]))
         self.snapshot_directory = Path(str(alerts["snapshot_directory"]))
         self.save_snapshots = bool(alerts.get("save_snapshots", True))
         self.speaker = Speaker(bool(alerts.get("voice_enabled", True)), int(alerts.get("voice_rate", 190)))
-        self.last_frame_events: list[dict[str, Any]] = []
-        self.last_frame_poses: list[dict[str, Any]] = []
 
     def run(self, max_frames: Optional[int] = None) -> None:
         processed = 0
@@ -67,7 +68,7 @@ class SafetyMonitor:
                     if not ok:
                         break
                     processed += 1
-                    if self._process_frame(frame):
+                    if self._process_frame(frame)["should_quit"]:
                         return
                 capture.release()
                 if not self._is_live_source():
@@ -90,7 +91,8 @@ class SafetyMonitor:
             raise RuntimeError(f"无法打开视频源：{self.source}")
         return capture
 
-    def _process_frame(self, frame: Any) -> bool:
+    def _process_frame(self, frame: Any) -> Dict[str, Any]:
+        """处理一帧，返回本帧产生的告警和人物骨架（供前端叠加）。"""
         now = time.monotonic()
         poses = self.detector.detect(frame)
         self._frame_index += 1
@@ -100,75 +102,58 @@ class SafetyMonitor:
             self._ppe_objects = self.ppe_detector.detect(frame)
         frame_height, frame_width = frame.shape[:2]
         frame_size = (frame_width, frame_height)
-        alerts = self.engine.evaluate_scene(poses, frame_size, now, self._ppe_objects)
-        alert_track_ids = {alert.track_id for alert in alerts}
+        alerts = self.engine.evaluate_frame(poses, frame_size, now, self._ppe_objects)
+        self.engine.expire_missing({pose.track_id for pose in poses}, now)
 
         annotated = draw_scene(
             frame,
             poses,
-            self.engine.polygons(frame_size),
+            self.zones.polygons_for_render(frame_size),
             self.keypoint_confidence,
             self._ppe_objects,
-            alert_track_ids=alert_track_ids,
         )
-        frame_events: list[dict[str, Any]] = []
+        records: List[Dict[str, Any]] = []
         for alert in alerts:
             snapshot = self._save_snapshot(annotated, alert.rule_id) if self.save_snapshots else None
             event_id = self.store.add(self.station, alert, snapshot)
+            spoken = self.speaker.speak(alert.message, event_id=event_id)
+            if spoken:
+                self.store.mark_voiced(event_id)
             LOGGER.warning(
-                "安全告警 event=%s station=%s track=%s rule=%s details=%s",
+                "安全告警 event=%s station=%s track=%s rule=%s voiced=%s details=%s",
                 event_id,
                 self.station,
                 alert.track_id,
                 alert.rule_id,
+                spoken,
                 alert.details,
             )
-            self.speaker.speak(alert.message)
-            frame_events.append(
+            records.append(
                 {
                     "id": event_id,
+                    "created_at": datetime.now(timezone.utc).isoformat(),
                     "station": self.station,
                     "rule_id": alert.rule_id,
                     "rule_type": alert.rule_type,
                     "rule_name": alert.rule_name,
                     "severity": alert.severity,
-                    "track_id": alert.track_id,
                     "message": alert.message,
+                    "track_id": alert.track_id,
+                    "voice_spoken": bool(spoken),
                     "details": alert.details,
                 }
             )
 
-        self.last_frame_events = frame_events
-        inv_w = 1.0 / max(1, frame_width)
-        inv_h = 1.0 / max(1, frame_height)
-        self.last_frame_poses = [
-            {
-                "track_id": pose.track_id,
-                "bbox": [
-                    round(pose.bbox[0] * inv_w, 4),
-                    round(pose.bbox[1] * inv_h, 4),
-                    round(pose.bbox[2] * inv_w, 4),
-                    round(pose.bbox[3] * inv_h, 4),
-                ],
-                "has_alert": pose.track_id in alert_track_ids,
-                "wrists": [
-                    {
-                        "name": name,
-                        "x": round(pt.x * inv_w, 4),
-                        "y": round(pt.y * inv_h, 4),
-                    }
-                    for name in ("left_wrist", "right_wrist")
-                    if (pt := pose.keypoints.get(name)) is not None
-                    and pt.confidence >= self.keypoint_confidence
-                ],
-            }
-            for pose in poses
-        ]
-
+        should_quit = False
         if self.preview:
             cv2.imshow(f"Pipeline Safety - {self.station}", annotated)
-            return (cv2.waitKey(1) & 0xFF) in (ord("q"), 27)
-        return False
+            should_quit = (cv2.waitKey(1) & 0xFF) in (ord("q"), 27)
+        return {
+            "should_quit": should_quit,
+            "alerts": records,
+            "poses": [_pose_payload(pose, frame_size) for pose in poses],
+            "frame_size": {"width": frame_width, "height": frame_height},
+        }
 
     def _save_snapshot(self, frame: Any, rule_id: str) -> str:
         self.snapshot_directory.mkdir(parents=True, exist_ok=True)
@@ -181,3 +166,22 @@ class SafetyMonitor:
         if isinstance(self.source, int):
             return True
         return str(self.source).lower().startswith(("rtsp://", "rtmp://", "http://", "https://"))
+
+
+def _pose_payload(pose: Any, frame_size: tuple[int, int]) -> Dict[str, Any]:
+    """把一个人的关键点整理成前端能直接画的格式。"""
+    width, height = frame_size
+    return {
+        "track_id": pose.track_id,
+        "confidence": round(pose.confidence, 3),
+        "bbox": [round(value, 1) for value in pose.bbox],
+        "keypoints": {
+            name: {
+                "x": round(point.x, 1),
+                "y": round(point.y, 1),
+                "c": round(point.confidence, 3),
+            }
+            for name, point in pose.keypoints.items()
+        },
+        "frame": {"width": width, "height": height},
+    }

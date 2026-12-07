@@ -3,523 +3,131 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#f8fafc">
-    <meta name="description" content="流水线工位安全实时监测：识别危险动作与作业异常，当场喇叭播报提醒并留存记录。">
-    <title>{{ camera_name }} · 实时安全监测</title>
+    <meta name="description" content="流水线工位实时安全监测：工位状态、告警短句、告警计数与喇叭播报结果。">
+    <title>实时监测 · 流水线高危作业</title>
     <link rel="stylesheet" href="/static/safety/design-system.css">
     <link rel="stylesheet" href="/static/safety/console.css">
-    <link rel="stylesheet" href="/static/safety/coach.css">
     <link rel="stylesheet" href="/static/safety/monitor.css">
 </head>
-<body>
+<body class="monitor-page">
 
 <header class="topbar">
     <div class="topbar-inner">
-        <a href="/safety/" class="back-link">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11.5 6-6 6 6 6"/></svg>
-            返回概览
+        <a href="/" class="icon-btn" aria-label="返回首页" title="返回首页">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11.5 6-6 6 6 6"/></svg>
         </a>
-        <div class="topbar-divider" aria-hidden="true"></div>
-        <div class="topbar-title">
-            <h1>{{ camera_name }} · 实时安全监测</h1>
-            <span>发现风险当场喊话 · 每次提醒自动留档</span>
-        </div>
+        <span class="brand">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.3 3 8.3 7.5 9.6 4.5-1.3 7.5-5.3 7.5-9.6V6z"/></svg>
+            </span>
+            <span class="brand-name">Industrial Pose Guard</span>
+        </span>
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <span class="station-id">
+            <strong>{{ camera_name }}</strong>
+            <span>实时监测</span>
+        </span>
         <div class="topbar-meta">
-            <div class="pill" id="cameraStatePill">摄像头待命</div>
+            <span class="pill" id="linkState"><i class="live-dot" style="animation:none;background:var(--n-400)"></i>摄像头未开启</span>
             <a href="/safety/events" class="btn btn-ghost btn-sm">事件中心</a>
+            <button id="openCameraBtn" class="btn btn-primary btn-sm" type="button">开启摄像头</button>
+            <button id="stopCameraBtn" class="btn btn-secondary btn-sm" type="button" hidden>关闭摄像头</button>
         </div>
     </div>
 </header>
 
-<main class="app-shell">
-
-    <section class="stage">
-        <header class="stage-header">
-            <div>
-                <h2 class="stage-title">{{ camera_name }} 实时画面</h2>
-                <p class="stage-copy">现场放一台摄像头、一只喇叭。绿框是作业区，黄框是双手操作位，红框是危险区；出现危险动作时画面标红并当场播报。</p>
-            </div>
-            <div class="stage-actions">
-                <button id="openCameraBtn" class="btn btn-primary">打开摄像头</button>
-                <button id="stopCameraBtn" class="btn btn-ghost" hidden>关闭摄像头</button>
-            </div>
-        </header>
-
-        <div class="zone-legend" aria-label="画面区域图例">
-            <span class="legend-item"><i class="legend-dot dot-green"></i>绿框：作业区</span>
-            <span class="legend-item"><i class="legend-dot dot-yellow"></i>黄框：双手操作位</span>
-            <span class="legend-item"><i class="legend-dot dot-red"></i>红框：危险区 / 危险动作</span>
+<!-- 结果带：老板第一眼看到的三个东西——状态、告警短句、告警计数 -->
+<section class="result-band" id="resultBand" data-state="idle">
+    <div class="band-state">
+        <span class="state-icon" id="stateIcon" aria-hidden="true"></span>
+        <div>
+            <div class="state-word" id="stateWord">监测待命</div>
+            <div class="station-name">{{ camera_name }}</div>
+            <div class="state-sub" id="stateSub">开启摄像头后开始监测</div>
         </div>
+    </div>
 
-        <div class="video-stage" id="videoStage">
-            <video id="cameraPreview" autoplay playsinline muted></video>
-            <canvas id="zoneOverlayCanvas" class="zone-overlay-canvas" aria-hidden="true"></canvas>
+    <div class="band-message">
+        <div class="alert-sentence is-muted" id="alertSentence">监测正常，暂未发现危险动作</div>
+        <div class="alert-meta" id="alertMeta">最近一次检查 — · 无异常</div>
+    </div>
 
-            <div class="stage-standby" id="stageStandby" aria-hidden="false">
-                <span class="stage-standby-mark">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h7A2.5 2.5 0 0 1 15 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 15.5Z"/><path d="m15 10.5 5-3v9l-5-3Z"/></svg>
-                </span>
-                <b>摄像头待命</b>
-                <span>点击上方「打开摄像头」即可开始监测 {{ camera_name }}，识别到异常会立刻通过喇叭播报。</span>
-            </div>
+    <div class="band-count">
+        <div class="count-label">告警计数</div>
+        <div class="count-value is-zero"><span id="alertCount">0</span><i>次</i></div>
+        <div class="count-sub" id="countSub">今日累计 · 全部已处理</div>
+    </div>
+</section>
 
-            <div class="stage-overlay">
-                <div class="overlay-top">
-                    <div class="overlay-stack">
-                        <div class="pill warn" id="statusBadge">待命</div>
-                        <div class="pill" id="stationBadge">{{ camera_name }}</div>
-                        <div class="pill {{ 'good' if alerts_voice else '' }}" id="speakerBadge">喇叭：{{ "已开启" if alerts_voice else "已静音" }}</div>
-                    </div>
-                </div>
+<main class="work-grid">
 
-                <div class="overlay-stack overlay-bottom">
-                    <div class="cue-line cue-banner" id="primaryCue">等待打开摄像头后开始实时看护</div>
-                    <div class="cue-line secondary" id="secondaryCue" hidden></div>
+    <!-- 取景窗：红框危险区 / 绿框作业区 / 黄框双手操作位 -->
+    <section class="camera-panel" id="cameraPanel" data-state="safe" aria-label="工位实时画面">
+        <video id="cameraPreview" autoplay playsinline muted></video>
+        <canvas id="zoneCanvas"></canvas>
+
+        <div class="vp-hud">
+            <div class="vp-top">
+                <span class="vp-chip"><i class="live-dot"></i>{{ camera_name }} · 实时</span>
+                <div class="vp-legend">
+                    <button class="vp-legend-toggle" id="legendToggle" type="button" aria-expanded="false">区域图例</button>
+                    <ul class="vp-legend-list" id="legendList" hidden></ul>
                 </div>
             </div>
         </div>
 
-        <div class="stage-actions-bar">
-            <div class="metric">
-                <span class="metric-label">当前工位</span>
-                <span class="metric-value metric-text">{{ camera_name }}</span>
-            </div>
-            <div class="metric">
-                <span class="metric-label">本轮提醒次数</span>
-                <span class="metric-value" id="sessionAlertCount">0</span>
-            </div>
-            <div class="metric">
-                <span class="metric-label">最近一条提醒</span>
-                <span class="metric-value metric-text" id="lastAlertName">暂无</span>
-            </div>
-            <div class="metric">
-                <span class="metric-label">现场喇叭状态</span>
-                <span class="metric-value metric-text" id="voiceState">{{ "已开启" if alerts_voice else "已关闭" }}</span>
-            </div>
+        <div class="announce" id="announce" data-severity="warning" hidden>
+            <span class="speaker-icon" aria-hidden="true"></span>
+            <span class="announce-label">正在播报</span>
+            <span class="announce-sep" aria-hidden="true"></span>
+            <span class="announce-text" id="announceText"></span>
+        </div>
+
+        <div class="vp-audio-meter" id="audioMeter" hidden aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+
+        <div class="vp-standby" id="stageStandby">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h7A2.5 2.5 0 0 1 15 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 15.5Z"/><path d="m15 10.5 5-3v9l-5-3Z"/></svg>
+            <b>摄像头未开启</b>
+            <span>现场只放一台摄像头和一只喇叭。点击右上角「开启摄像头」，画面会送到后台判定，告警再播回工位。</span>
+            <button class="btn btn-primary" type="button" onclick="document.getElementById('openCameraBtn').click()">开启摄像头</button>
         </div>
     </section>
 
-    <aside class="side-panel">
-        <section class="panel">
-            <header class="panel-head">
-                <h3>最近喇叭播报</h3>
-                <a href="/safety/events" class="panel-link">查看全部</a>
-            </header>
-            <ul class="cue-log" id="recentCues">
-                <li class="cue-empty">监测开始后，每次播报的提醒会显示在这里</li>
-            </ul>
+    <aside class="rail">
+        <section class="panel speaker-card" id="speakerCard" data-state="idle">
+            <div class="label">语音播报</div>
+            <div class="speaker-state">
+                <span class="speaker-icon" aria-hidden="true"></span>
+                <span class="speaker-word" id="speakerWord">喇叭就绪</span>
+            </div>
+            <div class="speaker-note" id="speakerNote">等待告警，将自动播报</div>
         </section>
 
         <section class="panel">
             <header class="panel-head">
-                <h3>本工位看护事项</h3>
-                <span class="muted">{{ rules_active | length }} 项</span>
+                <h3>告警记录</h3>
+                <a href="/safety/events">全部 ›</a>
             </header>
-            <ul class="rules-list">
-                {% for rule in rules_active %}
-                <li class="rule-row rule-{{ rule.severity }}" data-rule-id="{{ rule.id }}">
-                    <div class="rule-row-head">
-                        <span class="rule-name">{{ rule.name }}</span>
-                        <span class="badge badge-{{ rule.severity }}">
-                            {{ "紧急到场" if rule.severity == "critical" else "当场提醒" }}
-                        </span>
-                    </div>
-                </li>
-                {% endfor %}
-            </ul>
+            <ul class="feed" id="alertFeed"></ul>
         </section>
     </aside>
 
 </main>
 
-<footer class="foot foot-tight">
-    <div class="shell foot-inner">
-        <span class="foot-note">系统负责实时提醒与事件留档；疑似跌倒、疑似晕倒等紧急提醒需要现场人员到场确认。</span>
+<footer class="foot">
+    <div class="foot-inner">
+        <span>本系统用于辅助风险预警，不能替代安全联锁、急停装置和人工安全管理。</span>
+        <span class="muted">v{{ version }}</span>
     </div>
 </footer>
 
-<script>
-(function () {
-  const INITIAL_ZONES = {{ zones | tojson }};
-  const $ = (id) => document.getElementById(id);
-  const preview = $("cameraPreview");
-  const videoStage = $("videoStage");
-  const overlayCanvas = $("zoneOverlayCanvas");
-  const overlayCtx = overlayCanvas.getContext("2d");
-  const standby = $("stageStandby");
-  const openBtn = $("openCameraBtn");
-  const stopBtn = $("stopCameraBtn");
-  const statePill = $("cameraStatePill");
-  const statusBadge = $("statusBadge");
-  const primaryCue = $("primaryCue");
-  const secondaryCue = $("secondaryCue");
-  const recentCues = $("recentCues");
-  const lastAlertName = $("lastAlertName");
-  const sessionAlertCount = $("sessionAlertCount");
-
-  let stream = null;
-  let alertCount = 0;
-  let captureTimer = null;
-  let captureInFlight = false;
-  let zones = Array.isArray(INITIAL_ZONES) ? INITIAL_ZONES : [];
-  let latestPoses = [];
-  let highlightedRules = new Map(); // rule_id -> expire timestamp
-  let recentAlertUntil = 0;
-  const CAPTURE_INTERVAL_MS = 250;
-  const MAX_CAPTURE_WIDTH = 960;
-  const seenIds = new Set();
-
-  const ZONE_COLORS = {
-    work: {
-      stroke: "#22c55e",
-      fill: "rgba(34, 197, 94, 0.10)",
-      activeFill: "rgba(34, 197, 94, 0.24)",
-      tagBg: "rgba(15, 23, 42, 0.82)"
-    },
-    hands: {
-      stroke: "#facc15",
-      fill: "rgba(250, 204, 21, 0.14)",
-      activeFill: "rgba(250, 204, 21, 0.30)",
-      tagBg: "rgba(15, 23, 42, 0.82)"
-    },
-    danger: {
-      stroke: "#ef4444",
-      fill: "rgba(239, 68, 68, 0.18)",
-      activeFill: "rgba(239, 68, 68, 0.38)",
-      tagBg: "rgba(15, 23, 42, 0.86)"
-    }
-  };
-
-  function setPill(text, mode = "") {
-    statePill.textContent = text;
-    statePill.className = "pill " + mode;
-  }
-
-  function escapeHtml(text) {
-    return String(text || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function pushCue(ruleName, message, severity, createdAt) {
-    const li = document.createElement("li");
-    li.className = "cue-item cue-" + (severity || "high");
-    const ts = createdAt ? new Date(createdAt) : new Date();
-    const levelLabel = severity === "critical" ? "紧急" : "提醒";
-    li.innerHTML =
-      `<div class="cue-body">` +
-        `<div class="cue-head">` +
-          `<span class="cue-name">${escapeHtml(ruleName)}</span>` +
-          `<span class="badge badge-${escapeHtml(severity || "high")}">${levelLabel}</span>` +
-        `</div>` +
-        `<div class="cue-msg">${escapeHtml(message)}</div>` +
-      `</div>` +
-      `<span class="cue-time">${ts.toLocaleTimeString()}</span>`;
-    if (recentCues.firstElementChild?.classList.contains("cue-empty")) {
-      recentCues.innerHTML = "";
-    }
-    recentCues.prepend(li);
-    while (recentCues.children.length > 8) {
-      recentCues.removeChild(recentCues.lastChild);
-    }
-  }
-
-  // 计算视频在容器内实际渲染区域（与 object-fit: contain 保持 1:1 对齐）
-  function getVideoRect() {
-    const stageW = videoStage.clientWidth || 1;
-    const stageH = videoStage.clientHeight || 1;
-    const vw = preview.videoWidth || 16;
-    const vh = preview.videoHeight || 9;
-    const stageRatio = stageW / stageH;
-    const videoRatio = vw / vh;
-    let drawW = stageW;
-    let drawH = stageH;
-    let offsetX = 0;
-    let offsetY = 0;
-    if (videoRatio > stageRatio) {
-      drawH = stageW / videoRatio;
-      offsetY = (stageH - drawH) / 2;
-    } else {
-      drawW = stageH * videoRatio;
-      offsetX = (stageW - drawW) / 2;
-    }
-    return { stageW, stageH, offsetX, offsetY, drawW, drawH };
-  }
-
-  function drawOverlay() {
-    const rect = getVideoRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const canvasW = Math.max(1, Math.round(rect.stageW * dpr));
-    const canvasH = Math.max(1, Math.round(rect.stageH * dpr));
-    if (overlayCanvas.width !== canvasW || overlayCanvas.height !== canvasH) {
-      overlayCanvas.width = canvasW;
-      overlayCanvas.height = canvasH;
-    }
-    overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    overlayCtx.clearRect(0, 0, rect.stageW, rect.stageH);
-
-    if (!stream) return;
-
-    const now = Date.now();
-    // 1. 绘制绿框（作业区）、黄框（双手操作位）、红框（危险区）
-    for (const zone of zones) {
-      const pts = zone.points || [];
-      if (pts.length < 3) continue;
-      const style = ZONE_COLORS[zone.role] || ZONE_COLORS.danger;
-      const isActive = (highlightedRules.get(zone.rule_id) || 0) > now;
-
-      overlayCtx.save();
-      overlayCtx.beginPath();
-      pts.forEach(([nx, ny], idx) => {
-        const px = rect.offsetX + nx * rect.drawW;
-        const py = rect.offsetY + ny * rect.drawH;
-        if (idx === 0) overlayCtx.moveTo(px, py);
-        else overlayCtx.lineTo(px, py);
-      });
-      overlayCtx.closePath();
-      overlayCtx.fillStyle = isActive ? style.activeFill : style.fill;
-      overlayCtx.fill();
-      overlayCtx.lineWidth = isActive ? 3.5 : 2.2;
-      overlayCtx.strokeStyle = style.stroke;
-      if (zone.role === "hands") {
-        overlayCtx.setLineDash([7, 4]);
-      }
-      overlayCtx.stroke();
-      overlayCtx.setLineDash([]);
-
-      // 角标
-      let minX = Infinity;
-      let minY = Infinity;
-      for (const [nx, ny] of pts) {
-        minX = Math.min(minX, rect.offsetX + nx * rect.drawW);
-        minY = Math.min(minY, rect.offsetY + ny * rect.drawH);
-      }
-      const label = zone.label || "";
-      if (label) {
-        overlayCtx.font = "600 12px system-ui, -apple-system, 'Microsoft YaHei', sans-serif";
-        const textW = overlayCtx.measureText(label).width;
-        const tagX = minX + 6;
-        const tagY = minY + 6;
-        overlayCtx.fillStyle = style.tagBg;
-        overlayCtx.fillRect(tagX, tagY, textW + 14, 22);
-        overlayCtx.strokeStyle = style.stroke;
-        overlayCtx.lineWidth = 1;
-        overlayCtx.strokeRect(tagX, tagY, textW + 14, 22);
-        overlayCtx.fillStyle = style.stroke;
-        overlayCtx.fillText(label, tagX + 7, tagY + 15);
-      }
-      overlayCtx.restore();
-    }
-
-    // 2. 绘制人员框（危险动作用红框，正常用绿框）与手腕指示点
-    const globalDanger = now < recentAlertUntil;
-    for (const pose of latestPoses) {
-      const [x1, y1, x2, y2] = pose.bbox || [0, 0, 0, 0];
-      const px = rect.offsetX + x1 * rect.drawW;
-      const py = rect.offsetY + y1 * rect.drawH;
-      const pw = (x2 - x1) * rect.drawW;
-      const ph = (y2 - y1) * rect.drawH;
-      const isAlert = Boolean(pose.has_alert) || globalDanger;
-
-      overlayCtx.save();
-      overlayCtx.lineWidth = isAlert ? 3.2 : 2;
-      overlayCtx.strokeStyle = isAlert ? "#ef4444" : "#22c55e";
-      overlayCtx.strokeRect(px, py, pw, ph);
-
-      for (const wrist of (pose.wrists || [])) {
-        const wx = rect.offsetX + wrist.x * rect.drawW;
-        const wy = rect.offsetY + wrist.y * rect.drawH;
-        overlayCtx.beginPath();
-        overlayCtx.arc(wx, wy, 5, 0, Math.PI * 2);
-        overlayCtx.fillStyle = "#fde047";
-        overlayCtx.fill();
-        overlayCtx.lineWidth = 1.5;
-        overlayCtx.strokeStyle = "#0f172a";
-        overlayCtx.stroke();
-      }
-      overlayCtx.restore();
-    }
-  }
-
-  function highlightRuleRow(ruleId) {
-    if (!ruleId) return;
-    highlightedRules.set(ruleId, Date.now() + 3000);
-    const row = document.querySelector(`.rule-row[data-rule-id="${CSS.escape(ruleId)}"]`);
-    if (row) {
-      row.classList.add("is-triggered");
-      setTimeout(() => row.classList.remove("is-triggered"), 3000);
-    }
-  }
-
-  async function startCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      primaryCue.textContent = "当前浏览器无法调用摄像头，请更换 Chrome 或 Edge 浏览器";
-      statusBadge.textContent = "无法连接";
-      statusBadge.className = "pill alert";
-      return;
-    }
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
-      preview.srcObject = stream;
-      await new Promise((resolve) => {
-        if (preview.readyState >= 2) return resolve();
-        preview.onloadedmetadata = () => resolve();
-      });
-      standby.setAttribute("aria-hidden", "true");
-      standby.style.display = "none";
-      setPill("正在监测", "good");
-      statusBadge.textContent = "工位正常";
-      statusBadge.className = "pill good";
-      openBtn.hidden = true;
-      stopBtn.hidden = false;
-      primaryCue.textContent = "监测已开启，当前工位状态正常";
-      primaryCue.className = "cue-line cue-banner is-normal";
-      secondaryCue.hidden = true;
-      drawOverlay();
-      startFrameUpload();
-    } catch (err) {
-      console.warn(err);
-      setPill("未获得摄像头权限", "warn");
-      statusBadge.textContent = "未连接";
-      statusBadge.className = "pill warn";
-      primaryCue.textContent = "请允许浏览器使用摄像头权限后重试";
-    }
-  }
-
-  function startFrameUpload() {
-    if (captureTimer) clearInterval(captureTimer);
-    captureTimer = setInterval(captureAndUploadFrame, CAPTURE_INTERVAL_MS);
-  }
-
-  function stopFrameUpload() {
-    if (captureTimer) {
-      clearInterval(captureTimer);
-      captureTimer = null;
-    }
-  }
-
-  async function captureAndUploadFrame() {
-    if (captureInFlight || !stream || !preview.videoWidth) return;
-    captureInFlight = true;
-
-    const w = preview.videoWidth;
-    const h = preview.videoHeight;
-    const scale = Math.min(1, MAX_CAPTURE_WIDTH / w);
-    const targetW = Math.max(1, Math.round(w * scale));
-    const targetH = Math.max(1, Math.round(h * scale));
-
-    const canvas = document.createElement("canvas");
-    canvas.width = targetW;
-    canvas.height = targetH;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(preview, 0, 0, targetW, targetH);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.72));
-    if (!blob) {
-      captureInFlight = false;
-      return;
-    }
-
-    try {
-      const fd = new FormData();
-      fd.append("frame", blob, "frame.jpg");
-      const resp = await fetch("/safety/api/frame", { method: "POST", body: fd });
-      const data = await resp.json().catch(() => ({ status: "error", detail: "服务暂不可用" }));
-      if (data.status !== "ok") {
-        statusBadge.textContent = "服务异常";
-        statusBadge.className = "pill warn";
-        primaryCue.textContent = data.detail || "监测服务暂时不可用，请检查运行状态";
-        return;
-      }
-      if (Array.isArray(data.zones) && data.zones.length) {
-        zones = data.zones;
-      }
-      latestPoses = Array.isArray(data.poses) ? data.poses : [];
-      const newAlerts = Array.isArray(data.alerts) ? data.alerts : [];
-      if (newAlerts.length > 0) {
-        for (const ev of newAlerts) {
-          handleAlertEvent(ev);
-        }
-      } else if (Date.now() > recentAlertUntil) {
-        statusBadge.textContent = "工位正常";
-        statusBadge.className = "pill good";
-      }
-      drawOverlay();
-    } catch (err) {
-      console.warn("frame upload failed", err);
-      primaryCue.textContent = "画面连接中断，请检查服务是否运行中";
-    } finally {
-      captureInFlight = false;
-    }
-  }
-
-  function handleAlertEvent(event) {
-    if (!event) return;
-    if (event.id && seenIds.has(event.id)) return;
-    if (event.id) seenIds.add(event.id);
-
-    alertCount += 1;
-    recentAlertUntil = Date.now() + 3000;
-    sessionAlertCount.textContent = String(alertCount);
-    const ruleName = event.rule_name || "风险提醒";
-    const message = event.message || "检测到异常动作，请立即调整";
-    lastAlertName.textContent = ruleName;
-    pushCue(ruleName, message, event.severity || "high", event.created_at);
-    highlightRuleRow(event.rule_id);
-
-    primaryCue.textContent = message;
-    const isCritical = event.severity === "critical";
-    primaryCue.className = "cue-line cue-banner " + (isCritical ? "is-critical" : "is-warn");
-    secondaryCue.textContent = isCritical
-      ? `${ruleName} · 紧急级别，请安排人员到场确认`
-      : `${ruleName} · 喇叭已当场播报`;
-    secondaryCue.hidden = false;
-    statusBadge.textContent = isCritical ? "紧急告警" : "动作提醒";
-    statusBadge.className = "pill " + (isCritical ? "alert" : "warn");
-  }
-
-  function stopCamera() {
-    stopFrameUpload();
-    if (stream) {
-      stream.getTracks().forEach((t) => t.stop());
-      stream = null;
-    }
-    latestPoses = [];
-    preview.srcObject = null;
-    overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-    standby.style.display = "";
-    standby.setAttribute("aria-hidden", "false");
-    setPill("摄像头待命", "");
-    statusBadge.textContent = "已暂停";
-    statusBadge.className = "pill";
-    openBtn.hidden = false;
-    stopBtn.hidden = true;
-    primaryCue.textContent = "监测已暂停，点击「打开摄像头」恢复看护";
-    primaryCue.className = "cue-line cue-banner";
-    secondaryCue.hidden = true;
-  }
-
-  async function seedExistingEvents() {
-    try {
-      const events = await fetch("/safety/api/events?limit=8").then((r) => r.json());
-      if (!Array.isArray(events) || events.length === 0) return;
-      // 初始化历史记录，不计入本轮会话新增提醒
-      for (const e of [...events].reverse()) {
-        if (e.id) seenIds.add(e.id);
-        pushCue(e.rule_name || "提醒", e.message || "", e.severity || "high", e.created_at);
-      }
-      lastAlertName.textContent = events[0].rule_name || "—";
-    } catch (err) {
-      console.warn("读取历史提醒失败：", err);
-    }
-  }
-
-  window.addEventListener("resize", drawOverlay);
-  openBtn.addEventListener("click", startCamera);
-  stopBtn.addEventListener("click", stopCamera);
-  seedExistingEvents();
-})();
-</script>
+<script src="/static/safety/monitor.js" defer></script>
 </body>
 </html>

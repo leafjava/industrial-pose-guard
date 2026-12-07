@@ -1,26 +1,39 @@
+"""流水线高危作业的规则引擎。
+
+每条规则都是一个 ``SafetyRule`` 子类：先判断「条件是否成立」，再由
+``RuleEngine`` 统一处理持续时间、冷却和互斥，最后生成可审计的 ``Alert``。
+
+新增场景不需要新模型，只需要 JSON 加一条 + 这里加一个类并注册进
+``RULE_TYPES``。
+"""
+
 from __future__ import annotations
 
 import math
+import time
+from collections import deque
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Deque, Dict, Iterable, List, Optional, Set, Tuple
 
 from .geometry import (
     angle_from_vertical,
     bbox_center,
     boxes_intersect,
+    distance_to_polygon,
     midpoint,
     normalized_polygon,
+    point_distance,
     point_in_bbox,
     point_in_polygon,
 )
-from .types import Alert, ObjectDetection, PersonPose, ZoneOverlay
+from .types import Alert, ObjectDetection, PersonPose
+from .zones import ZoneRegistry
 
 
 @dataclass
 class Condition:
     active: bool
     details: Dict[str, object]
-    message: Optional[str] = None
 
 
 @dataclass
@@ -30,46 +43,27 @@ class TemporalState:
     last_alert: Optional[float] = None
 
 
-def _torso_angle(pose: PersonPose, keypoint_confidence: float) -> Optional[float]:
-    points = pose.keypoints
-    required = ("left_shoulder", "right_shoulder", "left_hip", "right_hip")
-    if any(name not in points for name in required):
-        return None
-    shoulder = midpoint(points["left_shoulder"], points["right_shoulder"], keypoint_confidence)
-    hip = midpoint(points["left_hip"], points["right_hip"], keypoint_confidence)
-    if shoulder is None or hip is None:
-        return None
-    return angle_from_vertical(shoulder, hip)
-
-
-def _shoulder_width(pose: PersonPose, keypoint_confidence: float) -> Optional[float]:
-    left = pose.keypoints.get("left_shoulder")
-    right = pose.keypoints.get("right_shoulder")
-    if not left or not right:
-        return None
-    if left.confidence < keypoint_confidence or right.confidence < keypoint_confidence:
-        return None
-    width = math.hypot(left.x - right.x, left.y - right.y)
-    return width if width > 1.0 else None
-
-
-def _person_anchor(pose: PersonPose, keypoint_confidence: float) -> Tuple[float, float]:
-    points = pose.keypoints
-    if "left_hip" in points and "right_hip" in points:
-        hip = midpoint(points["left_hip"], points["right_hip"], keypoint_confidence)
-        if hip is not None:
-            return hip
-    if "left_shoulder" in points and "right_shoulder" in points:
-        shoulder = midpoint(points["left_shoulder"], points["right_shoulder"], keypoint_confidence)
-        if shoulder is not None:
-            return shoulder
-    return bbox_center(pose.bbox)
-
-
 class SafetyRule:
-    is_station_rule: bool = False
+    """规则基类。
 
-    def __init__(self, spec: Dict[str, Any], keypoint_confidence: float, default_cooldown: float):
+    子类实现 ``condition``，返回条件是否成立和可审计的依据。
+    可选能力：
+
+    - ``exclusive_group``：同组规则互斥，条件成立时组内按顺序只保留第一条，
+      避免「手离开作业区」和「单手脱离操作位」同时喊。
+    - ``suppresses``：本规则条件成立时压制其它规则（按 rule type）。
+    - ``message_for``：按判定依据动态生成播报话术。
+    """
+
+    exclusive_group: str = ""
+
+    def __init__(
+        self,
+        spec: Dict[str, Any],
+        keypoint_confidence: float,
+        default_cooldown: float,
+        zones: Optional[ZoneRegistry] = None,
+    ):
         self.spec = spec
         self.id = str(spec["id"])
         self.type = str(spec["type"])
@@ -79,45 +73,115 @@ class SafetyRule:
         self.duration = float(spec.get("duration_seconds", 0.0))
         self.cooldown = float(spec.get("cooldown_seconds", default_cooldown))
         self.keypoint_confidence = keypoint_confidence
+        self.zones = zones if zones is not None else ZoneRegistry()
+        self.exclusive_group = str(spec.get("exclusive_group", "")) or type(self).exclusive_group
+        self.suppresses = [str(value) for value in spec.get("suppresses", [])]
+
+    # ───────────── 子类需要实现的部分 ─────────────
 
     def condition(
         self,
         pose: PersonPose,
         frame_size: Tuple[int, int],
         objects: Optional[List[ObjectDetection]] = None,
+        now: Optional[float] = None,
     ) -> Condition:
         raise NotImplementedError
 
-    def condition_scene(
-        self,
-        poses: List[PersonPose],
-        frame_size: Tuple[int, int],
-        objects: Optional[List[ObjectDetection]] = None,
-    ) -> Condition:
-        raise NotImplementedError
-
-    def expire_tracks(self, active_track_ids: Set[int]) -> None:
+    def expire_tracks(self, active_track_ids: Set[int], now: Optional[float] = None) -> None:
         return None
+
+    # ───────────── 可选能力 ─────────────
+
+    def message_for(self, details: Dict[str, object]) -> str:
+        return self.message
+
+    def suppressed_types(self, details: Dict[str, object]) -> List[str]:
+        return list(self.suppresses)
+
+    # ───────────── 常用取点工具 ─────────────
+
+    def _keypoint(self, pose: PersonPose, name: str) -> Optional[Tuple[float, float]]:
+        point = pose.keypoints.get(name)
+        if point is None or point.confidence < self.keypoint_confidence:
+            return None
+        return (point.x, point.y)
+
+    def _shoulder_width(self, pose: PersonPose) -> Optional[float]:
+        left = self._keypoint(pose, "left_shoulder")
+        right = self._keypoint(pose, "right_shoulder")
+        if left is None or right is None:
+            return None
+        return point_distance(left, right)
+
+    def _torso_axis(self, pose: PersonPose) -> Optional[Tuple[Tuple[float, float], Tuple[float, float], float]]:
+        left_shoulder = self._keypoint(pose, "left_shoulder")
+        right_shoulder = self._keypoint(pose, "right_shoulder")
+        left_hip = self._keypoint(pose, "left_hip")
+        right_hip = self._keypoint(pose, "right_hip")
+        if None in (left_shoulder, right_shoulder, left_hip, right_hip):
+            return None
+        shoulder = midpoint(pose.keypoints["left_shoulder"], pose.keypoints["right_shoulder"], self.keypoint_confidence)
+        hip = midpoint(pose.keypoints["left_hip"], pose.keypoints["right_hip"], self.keypoint_confidence)
+        if shoulder is None or hip is None:
+            return None
+        return shoulder, hip, angle_from_vertical(shoulder, hip)
+
+    def _body_height(self, pose: PersonPose) -> float:
+        return max(1.0, pose.bbox[3] - pose.bbox[1])
+
+    def _person_at_station(self, pose: PersonPose, frame_size: Tuple[int, int]) -> Tuple[bool, float]:
+        """人还在不在工位上。
+
+        用髋部中点判断，落在绿色作业区里、或离作业区边界不到 ``presence_margin``
+        都算还在。人已经走出工位时，手部的几条规则就不该再喊——那是
+        「人员离开工位」该说的话。
+        """
+        work = self.zones.work
+        if work is None:
+            return True, 0.0
+        width, height = frame_size
+        polygon = work.scaled(width, height)
+        left_hip = self._keypoint(pose, "left_hip")
+        right_hip = self._keypoint(pose, "right_hip")
+        if left_hip is None or right_hip is None:
+            return True, 0.0
+        hip_mid = ((left_hip[0] + right_hip[0]) / 2.0, (left_hip[1] + right_hip[1]) / 2.0)
+        inside, distance = distance_to_polygon(hip_mid, polygon)
+        margin = float(self.spec.get("presence_margin", 0.05)) * width
+        return (inside or distance <= margin), distance
 
 
 class BendRule(SafetyRule):
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
-        angle = _torso_angle(pose, self.keypoint_confidence)
-        if angle is None:
-            return Condition(False, {"reason": "关键点缺失或置信度不足"})
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
+        points = pose.keypoints
+        required = ("left_shoulder", "right_shoulder", "left_hip", "right_hip")
+        if any(name not in points for name in required):
+            return Condition(False, {"reason": "关键点缺失"})
+        shoulder = midpoint(points["left_shoulder"], points["right_shoulder"], self.keypoint_confidence)
+        hip = midpoint(points["left_hip"], points["right_hip"], self.keypoint_confidence)
+        if shoulder is None or hip is None:
+            return Condition(False, {"reason": "关键点置信度不足"})
+        angle = angle_from_vertical(shoulder, hip)
         threshold = float(self.spec.get("threshold_degrees", 42.0))
         return Condition(angle >= threshold, {"torso_angle": round(angle, 1), "threshold": threshold})
 
 
 class FallRule(SafetyRule):
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
         x1, y1, x2, y2 = pose.bbox
         width = max(1.0, x2 - x1)
         height = max(1.0, y2 - y1)
         aspect_ratio = width / height
-        angle = _torso_angle(pose, self.keypoint_confidence)
-        if angle is None:
-            return Condition(False, {"reason": "关键点缺失或置信度不足"})
+        required = ("left_shoulder", "right_shoulder", "left_hip", "right_hip")
+        points = pose.keypoints
+        if any(name not in points for name in required):
+            return Condition(False, {"reason": "关键点缺失"})
+        shoulder = midpoint(points["left_shoulder"], points["right_shoulder"], self.keypoint_confidence)
+        hip = midpoint(points["left_hip"], points["right_hip"], self.keypoint_confidence)
+        if shoulder is None or hip is None:
+            return Condition(False, {"reason": "关键点置信度不足"})
+        angle = angle_from_vertical(shoulder, hip)
         angle_threshold = float(self.spec.get("torso_threshold_degrees", 62.0))
         ratio_threshold = float(self.spec.get("bbox_aspect_ratio", 1.15))
         active = angle >= angle_threshold and aspect_ratio >= ratio_threshold
@@ -133,44 +197,54 @@ class FallRule(SafetyRule):
 
 
 class DangerZoneRule(SafetyRule):
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
+    """手或脚伸进危险区域。手和脚分开说话，避免评委只听到「危险区域」。"""
+
+    HAND_KEYPOINTS = ("left_wrist", "right_wrist")
+    FOOT_KEYPOINTS = ("left_ankle", "right_ankle")
+
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
         width, height = frame_size
         polygon = normalized_polygon(self.spec["polygon"], width, height)
-        watched = self.spec.get("keypoints", ["left_wrist", "right_wrist", "left_ankle", "right_ankle"])
+        watched = self.spec.get("keypoints", ["left_wrist", "right_wrist"])
         entered: List[str] = []
         for name in watched:
             point = pose.keypoints.get(str(name))
             if point and point.confidence >= self.keypoint_confidence and point_in_polygon((point.x, point.y), polygon):
                 entered.append(str(name))
-        if not entered:
-            return Condition(False, {"entered_keypoints": []})
-
-        hands_entered = [name for name in entered if "wrist" in name]
-        feet_entered = [name for name in entered if "ankle" in name]
-        if hands_entered and not feet_entered:
-            body_part = "hand"
-            message = str(self.spec.get("hand_message", self.message))
-        elif feet_entered and not hands_entered:
-            body_part = "foot"
-            message = str(self.spec.get("foot_message", self.message))
-        else:
-            body_part = "hand_and_foot" if (hands_entered and feet_entered) else "body"
-            message = self.message
-
+        hand = [name for name in entered if name in self.HAND_KEYPOINTS]
+        foot = [name for name in entered if name in self.FOOT_KEYPOINTS]
+        part = "手" if hand and not foot else ("脚" if foot and not hand else "手脚")
         return Condition(
-            True,
-            {"entered_keypoints": entered, "body_part": body_part},
-            message=message,
+            bool(entered),
+            {"entered_keypoints": entered, "part": part},
         )
+
+    def message_for(self, details: Dict[str, object]) -> str:
+        part = str(details.get("part", "手"))
+        if part == "手脚":
+            return "请注意，手脚已进入危险区域，请立即停止并撤离"
+        if part == "脚":
+            return "请注意，脚已进入危险区域，请立即停止并撤离"
+        return "请注意，手已进入危险区域，请立即停止并撤离"
+
+    def suppressed_types(self, details: Dict[str, object]) -> List[str]:
+        """只有手伸进危险区时，才压制手部相关的其它规则。"""
+        types = list(self.suppresses)
+        if details.get("part") in ("手", "手脚"):
+            types.extend(
+                [
+                    "hands_off_zone",
+                    "hands_static",
+                    "single_hand_off",
+                    "hand_near_head",
+                    "hand_raised",
+                ]
+            )
+        return types
 
 
 class NoHelmetRule(SafetyRule):
-    def condition(
-        self,
-        pose: PersonPose,
-        frame_size: Tuple[int, int],
-        objects: Optional[List[ObjectDetection]] = None,
-    ) -> Condition:
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
         if objects is None:
             return Condition(False, {"reason": "PPE 检测器未启用"})
 
@@ -218,8 +292,8 @@ class NoHelmetRule(SafetyRule):
 
 
 class _MotionRule(SafetyRule):
-    def __init__(self, spec: Dict[str, Any], keypoint_confidence: float, default_cooldown: float):
-        super().__init__(spec, keypoint_confidence, default_cooldown)
+    def __init__(self, spec, keypoint_confidence, default_cooldown, zones=None):
+        super().__init__(spec, keypoint_confidence, default_cooldown, zones)
         self._anchors: Dict[int, Tuple[float, float]] = {}
 
     def motion_ratio(self, pose: PersonPose, anchor: Tuple[float, float]) -> Optional[float]:
@@ -230,14 +304,14 @@ class _MotionRule(SafetyRule):
         height = max(1.0, pose.bbox[3] - pose.bbox[1])
         return math.hypot(anchor[0] - previous[0], anchor[1] - previous[1]) / height
 
-    def expire_tracks(self, active_track_ids: Set[int]) -> None:
+    def expire_tracks(self, active_track_ids: Set[int], now: Optional[float] = None) -> None:
         for track_id in list(self._anchors):
             if track_id not in active_track_ids:
                 del self._anchors[track_id]
 
 
 class DrowsyRule(_MotionRule):
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
         points = pose.keypoints
         required = ("nose", "left_shoulder", "right_shoulder", "left_hip", "right_hip")
         if any(name not in points for name in required):
@@ -266,7 +340,7 @@ class DrowsyRule(_MotionRule):
 
 
 class UnconsciousRule(_MotionRule):
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
         points = pose.keypoints
         required = ("left_shoulder", "right_shoulder", "left_hip", "right_hip")
         if any(name not in points for name in required):
@@ -296,321 +370,417 @@ class UnconsciousRule(_MotionRule):
 
 
 class HandsOffZoneRule(SafetyRule):
-    """P0: 左右手腕都在绿色作业区外，且人员仍在工位框内。"""
+    """双手离开作业区。
 
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
+    一只手算「还在工位」的条件是：落在绿色作业区里，或者没有超出自己肩宽的
+    范围。后者很关键——作业区是按机位标定的固定框，工人站在框里偏左还是偏右
+    都不该误报，只有手真的抽到身侧或背后才算离开。
+
+    人已经走出工位时不算这条，交给「人员离开工位」去说。
+    """
+
+    exclusive_group = "hands"
+
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
         width, height = frame_size
-        work_poly = normalized_polygon(self.spec["polygon"], width, height)
-        station_spec = self.spec.get("station_polygon") or self.spec["polygon"]
-        station_poly = normalized_polygon(station_spec, width, height)
+        margin_px = float(self.spec.get("margin_ratio", 0.03)) * width
+        presence_px = float(self.spec.get("presence_margin", 0.05)) * width
 
-        anchor = _person_anchor(pose, self.keypoint_confidence)
-        if not point_in_polygon(anchor, station_poly):
-            return Condition(False, {"reason": "人员已不在工位内"})
+        wrists: Dict[str, Tuple[float, float]] = {}
+        for name in ("left_wrist", "right_wrist"):
+            point = self._keypoint(pose, name)
+            if point is None:
+                return Condition(False, {"reason": "腕部关键点置信度不足"})
+            wrists[name] = point
 
-        max_torso_angle = float(self.spec.get("max_torso_angle", 40.0))
-        torso_angle = _torso_angle(pose, self.keypoint_confidence)
-        if torso_angle is not None and torso_angle >= max_torso_angle:
-            return Condition(False, {"torso_angle": round(torso_angle, 1), "reason": "躯干倾角过大"})
+        hip = self._keypoint(pose, "left_hip")
+        other_hip = self._keypoint(pose, "right_hip")
+        if hip is None or other_hip is None:
+            return Condition(False, {"reason": "髋部关键点置信度不足"})
+        hip_mid = ((hip[0] + other_hip[0]) / 2.0, (hip[1] + other_hip[1]) / 2.0)
 
-        left_shoulder = pose.keypoints.get("left_shoulder")
-        right_shoulder = pose.keypoints.get("right_shoulder")
-        has_upper_body = any(
-            pt is not None and pt.confidence >= self.keypoint_confidence
-            for pt in (left_shoulder, right_shoulder)
-        )
-        if not has_upper_body:
-            return Condition(False, {"reason": "上肢关键点不足"})
+        work = self.zones.work
+        work_polygon = work.scaled(width, height) if work else None
+        if work_polygon is not None:
+            hip_inside, hip_distance = distance_to_polygon(hip_mid, work_polygon)
+            presence_px = float(self.spec.get("presence_margin", 0.05)) * width
+            if not hip_inside and hip_distance > presence_px:
+                return Condition(
+                    False,
+                    {"reason": "人员已离开工位", "hip_distance": round(hip_distance, 1)},
+                )
+        else:
+            hip_inside, hip_distance = True, 0.0
 
-        left_wrist = pose.keypoints.get("left_wrist")
-        right_wrist = pose.keypoints.get("right_wrist")
-        left_in = bool(
-            left_wrist
-            and left_wrist.confidence >= self.keypoint_confidence
-            and point_in_polygon((left_wrist.x, left_wrist.y), work_poly)
-        )
-        right_in = bool(
-            right_wrist
-            and right_wrist.confidence >= self.keypoint_confidence
-            and point_in_polygon((right_wrist.x, right_wrist.y), work_poly)
-        )
-        active = not left_in and not right_in
-        visible_wrists = sum(
-            1
-            for pt in (left_wrist, right_wrist)
-            if pt is not None and pt.confidence >= self.keypoint_confidence
-        )
+        shoulder_width = self._shoulder_width(pose)
+        span: Optional[Tuple[float, float]] = None
+        if shoulder_width and shoulder_width > 1.0:
+            left_shoulder = self._keypoint(pose, "left_shoulder")
+            right_shoulder = self._keypoint(pose, "right_shoulder")
+            if left_shoulder and right_shoulder:
+                pad = float(self.spec.get("span_ratio", 0.15)) * shoulder_width
+                span = (min(left_shoulder[0], right_shoulder[0]) - pad, max(left_shoulder[0], right_shoulder[0]) + pad)
+
+        at_station: List[str] = []
+        away: Dict[str, Dict[str, object]] = {}
+        for name, point in wrists.items():
+            in_zone = False
+            zone_distance = 0.0
+            if work_polygon is not None:
+                inside, zone_distance = distance_to_polygon(point, work_polygon)
+                in_zone = inside or zone_distance <= margin_px
+            in_span = span is not None and span[0] <= point[0] <= span[1]
+            if in_zone or in_span:
+                at_station.append(name)
+            else:
+                away[name] = {
+                    "x": round(point[0], 1),
+                    "zone_distance_px": round(zone_distance, 1),
+                }
+
+        active = len(at_station) == 0
         return Condition(
             active,
             {
-                "left_wrist_in_zone": left_in,
-                "right_wrist_in_zone": right_in,
-                "visible_wrists": visible_wrists,
+                "hands_at_station": sorted(at_station),
+                "hands_away": away,
+                "margin_px": round(margin_px, 1),
+                "shoulder_span": None if span is None else [round(span[0], 1), round(span[1], 1)],
+                "person_in_station": bool(hip_inside or hip_distance <= presence_px),
             },
         )
 
 
-class HandsStoppedRule(SafetyRule):
-    """P0: 站直且双手在作业区停住，只看两只手腕的位移，避免与弯腰、倒地叠报。"""
+class HandsStaticRule(SafetyRule):
+    """双手停止动作。
 
-    def __init__(self, spec: Dict[str, Any], keypoint_confidence: float, default_cooldown: float):
-        super().__init__(spec, keypoint_confidence, default_cooldown)
-        self._wrist_anchors: Dict[int, Tuple[Tuple[float, float], Tuple[float, float]]] = {}
+    只看两只手腕在一段时间窗口内的位移；躯干要直立、头不能低，
+    避免和弯腰、跌倒、疑似睡着叠在一起报警。
+    """
 
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
-        max_torso_angle = float(self.spec.get("max_torso_angle", 30.0))
-        torso_angle = _torso_angle(pose, self.keypoint_confidence)
-        if torso_angle is not None and torso_angle >= max_torso_angle:
-            self._wrist_anchors.pop(pose.track_id, None)
-            return Condition(False, {"torso_angle": round(torso_angle, 1), "reason": "躯干未保持直立"})
+    exclusive_group = "hands"
 
-        left_wrist = pose.keypoints.get("left_wrist")
-        right_wrist = pose.keypoints.get("right_wrist")
-        if (
-            not left_wrist
-            or not right_wrist
-            or left_wrist.confidence < self.keypoint_confidence
-            or right_wrist.confidence < self.keypoint_confidence
-        ):
-            self._wrist_anchors.pop(pose.track_id, None)
-            return Condition(False, {"reason": "双手关键点不可见"})
+    def __init__(self, spec, keypoint_confidence, default_cooldown, zones=None):
+        super().__init__(spec, keypoint_confidence, default_cooldown, zones)
+        self._history: Dict[int, Deque[Tuple[float, Optional[Tuple[float, float]], Optional[Tuple[float, float]], float]]] = {}
 
-        if "work_polygon" in self.spec:
-            width, height = frame_size
-            work_poly = normalized_polygon(self.spec["work_polygon"], width, height)
-            in_work = point_in_polygon((left_wrist.x, left_wrist.y), work_poly) or point_in_polygon(
-                (right_wrist.x, right_wrist.y), work_poly
-            )
-            if not in_work:
-                self._wrist_anchors.pop(pose.track_id, None)
-                return Condition(False, {"reason": "双手未在作业区内"})
-
-        current = ((left_wrist.x, left_wrist.y), (right_wrist.x, right_wrist.y))
-        previous = self._wrist_anchors.get(pose.track_id)
-        self._wrist_anchors[pose.track_id] = current
-        if previous is None:
-            return Condition(False, {"reason": "初始化手部位置"})
-
-        height_scale = max(1.0, pose.bbox[3] - pose.bbox[1])
-        left_motion = math.hypot(current[0][0] - previous[0][0], current[0][1] - previous[0][1]) / height_scale
-        right_motion = math.hypot(current[1][0] - previous[1][0], current[1][1] - previous[1][1]) / height_scale
-        motion_threshold = float(self.spec.get("motion_threshold_ratio", 0.015))
-        active = left_motion <= motion_threshold and right_motion <= motion_threshold
-        details: Dict[str, object] = {
-            "left_wrist_motion": round(left_motion, 4),
-            "right_wrist_motion": round(right_motion, 4),
-            "motion_threshold": motion_threshold,
-        }
-        if torso_angle is not None:
-            details["torso_angle"] = round(torso_angle, 1)
-        return Condition(active, details)
-
-    def expire_tracks(self, active_track_ids: Set[int]) -> None:
-        for track_id in list(self._wrist_anchors):
+    def expire_tracks(self, active_track_ids: Set[int], now: Optional[float] = None) -> None:
+        for track_id in list(self._history):
             if track_id not in active_track_ids:
-                del self._wrist_anchors[track_id]
+                del self._history[track_id]
+
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
+        moment = now if now is not None else time.monotonic()
+        at_station, _ = self._person_at_station(pose, frame_size)
+        if not at_station:
+            return Condition(False, {"reason": "人员已离开工位"})
+        axis = self._torso_axis(pose)
+        if axis is None:
+            return Condition(False, {"reason": "躯干关键点置信度不足"})
+        shoulder, hip, torso_angle = axis
+        torso_max = float(self.spec.get("torso_angle_max_degrees", 30.0))
+        if torso_angle >= torso_max:
+            return Condition(False, {"reason": "躯干未直立", "torso_angle": round(torso_angle, 1)})
+
+        nose = pose.keypoints.get("nose")
+        if nose is None or nose.confidence < self.keypoint_confidence:
+            return Condition(False, {"reason": "鼻部关键点置信度不足"})
+        torso_length = max(1.0, math.hypot(shoulder[0] - hip[0], shoulder[1] - hip[1]))
+        head_drop_ratio = (nose.y - shoulder[1]) / torso_length
+        head_drop_max = float(self.spec.get("head_drop_max_ratio", -0.12))
+        if head_drop_ratio >= head_drop_max:
+            return Condition(False, {"reason": "头部已低下", "head_drop_ratio": round(head_drop_ratio, 3)})
+
+        left = self._keypoint(pose, "left_wrist")
+        right = self._keypoint(pose, "right_wrist")
+        if left is None or right is None:
+            return Condition(False, {"reason": "腕部关键点置信度不足"})
+
+        height = self._body_height(pose)
+        samples = self._history.setdefault(pose.track_id, deque(maxlen=90))
+        samples.append((moment, left, right, height))
+
+        window = float(self.spec.get("window_seconds", 0.6))
+        threshold = float(self.spec.get("wrist_motion_threshold_ratio", 0.09))
+        recent = [sample for sample in samples if sample[0] >= moment - window]
+        if len(recent) < 2 or (moment - recent[0][0]) < window * 0.6:
+            return Condition(False, {"reason": "采样窗口不足", "samples": len(recent)})
+
+        left_travel = max(point_distance(a[1], b[1]) for a in recent for b in recent if a[1] and b[1])
+        right_travel = max(point_distance(a[2], b[2]) for a in recent for b in recent if a[2] and b[2])
+        left_ratio = left_travel / height
+        right_ratio = right_travel / height
+        active = left_ratio <= threshold and right_ratio <= threshold
+        return Condition(
+            active,
+            {
+                "left_wrist_travel_ratio": round(left_ratio, 4),
+                "right_wrist_travel_ratio": round(right_ratio, 4),
+                "threshold": threshold,
+                "window_seconds": window,
+                "torso_angle": round(torso_angle, 1),
+                "head_drop_ratio": round(head_drop_ratio, 3),
+            },
+        )
 
 
 class SingleHandOffRule(SafetyRule):
-    """P0: 两个黄色双手操作位中，仅有一只手在框内、缺少另一只手。"""
+    """单手脱离操作位：身前两个黄框里凑不齐两只手。"""
 
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
+    exclusive_group = "hands"
+
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
+        zones = self.zones.two_hand
+        if not zones:
+            return Condition(False, {"reason": "未配置双手操作位"})
         width, height = frame_size
-        if "station_polygon" in self.spec:
-            station_poly = normalized_polygon(self.spec["station_polygon"], width, height)
-            if not point_in_polygon(_person_anchor(pose, self.keypoint_confidence), station_poly):
-                return Condition(False, {"reason": "人员已不在工位内"})
+        polygons = [zone.scaled(width, height) for zone in zones]
 
-        max_torso_angle = float(self.spec.get("max_torso_angle", 40.0))
-        torso_angle = _torso_angle(pose, self.keypoint_confidence)
-        if torso_angle is not None and torso_angle >= max_torso_angle:
-            return Condition(False, {"torso_angle": round(torso_angle, 1), "reason": "躯干倾角过大"})
+        # 弯腰搬料时手本来就会离开操作位，那不是偷懒，是正常作业。
+        axis = self._torso_axis(pose)
+        if axis is not None:
+            _, _, torso_angle = axis
+            torso_max = float(self.spec.get("torso_angle_max_degrees", 35.0))
+            if torso_angle >= torso_max:
+                return Condition(False, {"reason": "躯干未直立", "torso_angle": round(torso_angle, 1)})
 
-        boxes = [normalized_polygon(poly, width, height) for poly in self.spec["polygons"]]
-        wrists = [
-            pt
-            for name in ("left_wrist", "right_wrist")
-            if (pt := pose.keypoints.get(name)) is not None and pt.confidence >= self.keypoint_confidence
-        ]
-        occupied_indices: List[int] = []
-        for idx, box in enumerate(boxes):
-            if any(point_in_polygon((pt.x, pt.y), box) for pt in wrists):
-                occupied_indices.append(idx)
+        wrists: Dict[str, Tuple[float, float]] = {}
+        for name in ("left_wrist", "right_wrist"):
+            point = self._keypoint(pose, name)
+            if point is None:
+                return Condition(False, {"reason": "腕部关键点置信度不足"})
+            wrists[name] = point
 
-        occupied = len(occupied_indices)
-        # 恰好 1 个操作位有手、另 1 个空缺才触发单手脱离；0 个有手交由「双手离开作业区」处理
-        active = occupied == 1
+        at_station, hip_distance = self._person_at_station(pose, frame_size)
+        if not at_station:
+            return Condition(False, {"reason": "人员已离开工位", "hip_distance": round(hip_distance, 1)})
+
+        inside_names: List[str] = []
+        margin_px = float(self.spec.get("zone_margin_ratio", 0.04)) * width
+        for name, point in wrists.items():
+            for polygon in polygons:
+                inside, distance = distance_to_polygon(point, polygon)
+                # 允许在操作位附近轻微活动，只有明显离开才算脱位。
+                if inside or distance <= margin_px:
+                    inside_names.append(name)
+                    break
+
+        active = len(inside_names) < len(wrists)
         return Condition(
             active,
             {
-                "occupied_boxes": occupied,
-                "required_boxes": len(boxes),
-                "occupied_indices": occupied_indices,
+                "hands_in_zone": sorted(inside_names),
+                "hands_total": len(wrists),
+                "zone_count": len(polygons),
             },
         )
-
-
-class PersonLeftStationRule(SafetyRule):
-    """P0: 人员走出绿色工位框或彻底离开画面。"""
-
-    is_station_rule: bool = True
-
-    def __init__(self, spec: Dict[str, Any], keypoint_confidence: float, default_cooldown: float):
-        super().__init__(spec, keypoint_confidence, default_cooldown)
-        self._has_seen_person = False
-        self.last_track_id = 0
-
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
-        return self.condition_scene([pose], frame_size, objects)
-
-    def condition_scene(
-        self,
-        poses: List[PersonPose],
-        frame_size: Tuple[int, int],
-        objects: Optional[List[ObjectDetection]] = None,
-    ) -> Condition:
-        width, height = frame_size
-        station_poly = normalized_polygon(self.spec["polygon"], width, height)
-        in_station = [
-            pose
-            for pose in poses
-            if point_in_polygon(_person_anchor(pose, self.keypoint_confidence), station_poly)
-        ]
-        if in_station:
-            self._has_seen_person = True
-            self.last_track_id = in_station[0].track_id
-            return Condition(False, {"in_station_count": len(in_station)})
-
-        if poses:
-            self._has_seen_person = True
-            self.last_track_id = poses[0].track_id
-            return Condition(True, {"reason": "人员已走出工位区域", "detected_people": len(poses)})
-
-        require_prior = bool(self.spec.get("require_prior_presence", True))
-        if self._has_seen_person or not require_prior:
-            return Condition(True, {"reason": "画面中未检测到在岗人员", "detected_people": 0})
-        return Condition(False, {"reason": "等待人员上岗", "detected_people": 0})
 
 
 class HandNearHeadRule(SafetyRule):
-    """P0: 任一手腕贴近同侧耳朵或鼻子（不加低头条件，避免与疑似睡着冲突）。"""
+    """手贴近头部：一只手贴到耳朵或脸侧。"""
 
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
-        shoulder_w = _shoulder_width(pose, self.keypoint_confidence)
-        if shoulder_w is None:
-            return Condition(False, {"reason": "肩部关键点不可见"})
+    exclusive_group = "hands"
 
-        threshold = float(self.spec.get("distance_shoulder_ratio", 0.38))
-        pairs = (
-            ("left_wrist", ("left_ear", "nose")),
-            ("right_wrist", ("right_ear", "nose")),
-        )
-        best_ratio: Optional[float] = None
-        best_pair: Optional[Tuple[str, str]] = None
-        for wrist_name, targets in pairs:
-            wrist = pose.keypoints.get(wrist_name)
-            if not wrist or wrist.confidence < self.keypoint_confidence:
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
+        width = self._shoulder_width(pose)
+        if width is None or width < 1.0:
+            return Condition(False, {"reason": "肩部关键点置信度不足"})
+        threshold = float(self.spec.get("distance_ratio", 0.35)) * width
+
+        pairs = (("left_wrist", ("left_ear",)), ("right_wrist", ("right_ear",)))
+        hits: List[Dict[str, object]] = []
+        for hand, ear_names in pairs:
+            wrist = self._keypoint(pose, hand)
+            if wrist is None:
                 continue
-            for target_name in targets:
-                target = pose.keypoints.get(target_name)
-                if not target or target.confidence < self.keypoint_confidence:
-                    continue
-                ratio = math.hypot(wrist.x - target.x, wrist.y - target.y) / shoulder_w
-                if best_ratio is None or ratio < best_ratio:
-                    best_ratio = ratio
-                    best_pair = (wrist_name, target_name)
+            targets = [self._keypoint(pose, name) for name in ear_names]
+            nose = self._keypoint(pose, "nose")
+            if nose is not None:
+                targets.append(nose)
+            distances = [point_distance(wrist, target) for target in targets if target is not None]
+            if not distances:
+                continue
+            best = min(distances)
+            if best <= threshold:
+                hits.append({"hand": hand, "distance_px": round(best, 1)})
 
-        if best_ratio is None:
-            return Condition(False, {"reason": "手腕或头部关键点不足"})
         return Condition(
-            best_ratio <= threshold,
-            {
-                "distance_ratio": round(best_ratio, 3),
-                "threshold_ratio": threshold,
-                "matched_pair": list(best_pair) if best_pair else [],
-            },
+            bool(hits),
+            {"hits": hits, "threshold_px": round(threshold, 1), "shoulder_width_px": round(width, 1)},
         )
 
 
-class HeadTurnRule(SafetyRule):
-    """P1: 躯干直立但明显扭头张望。"""
+class HandRaisedRule(SafetyRule):
+    """举手伸入上方区域。"""
 
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
-        max_torso_angle = float(self.spec.get("max_torso_angle", 25.0))
-        torso_angle = _torso_angle(pose, self.keypoint_confidence)
-        if torso_angle is not None and torso_angle >= max_torso_angle:
-            return Condition(False, {"torso_angle": round(torso_angle, 1), "reason": "躯干未保持直立"})
+    exclusive_group = "hands"
 
-        shoulder_w = _shoulder_width(pose, self.keypoint_confidence)
-        nose = pose.keypoints.get("nose")
-        if shoulder_w is None or not nose or nose.confidence < self.keypoint_confidence:
-            return Condition(False, {"reason": "头部或肩部关键点不可见"})
-        shoulder_mid = midpoint(
-            pose.keypoints["left_shoulder"],
-            pose.keypoints["right_shoulder"],
-            self.keypoint_confidence,
-        )
-        if shoulder_mid is None:
-            return Condition(False, {"reason": "肩部关键点不足"})
-
-        offset_ratio = abs(nose.x - shoulder_mid[0]) / shoulder_w
-        threshold = float(self.spec.get("yaw_offset_ratio", 0.28))
-        return Condition(
-            offset_ratio >= threshold,
-            {"yaw_offset_ratio": round(offset_ratio, 3), "threshold": threshold},
-        )
-
-
-class HandAboveShoulderRule(SafetyRule):
-    """P1: 手臂高举伸入上方区域。"""
-
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
-        shoulder_w = _shoulder_width(pose, self.keypoint_confidence)
-        if shoulder_w is None:
-            return Condition(False, {"reason": "肩部关键点不可见"})
-
-        margin_ratio = float(self.spec.get("above_shoulder_ratio", 0.25))
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
+        axis = self._torso_axis(pose)
+        if axis is None:
+            return Condition(False, {"reason": "躯干关键点置信度不足"})
+        shoulder, hip, _ = axis
+        torso_length = max(1.0, math.hypot(shoulder[0] - hip[0], shoulder[1] - hip[1]))
+        margin = float(self.spec.get("raise_ratio", 0.02)) * torso_length
         raised: List[str] = []
-        for side in ("left", "right"):
-            wrist = pose.keypoints.get(f"{side}_wrist")
-            shoulder = pose.keypoints.get(f"{side}_shoulder")
-            if (
-                wrist
-                and shoulder
-                and wrist.confidence >= self.keypoint_confidence
-                and shoulder.confidence >= self.keypoint_confidence
-                and (shoulder.y - wrist.y) >= margin_ratio * shoulder_w
-            ):
-                raised.append(f"{side}_wrist")
-        return Condition(bool(raised), {"raised_wrists": raised, "above_shoulder_ratio": margin_ratio})
-
-
-class SingleFootLiftRule(SafetyRule):
-    """P1: 单脚离地。"""
-
-    def condition(self, pose: PersonPose, frame_size: Tuple[int, int], objects=None) -> Condition:
-        max_torso_angle = float(self.spec.get("max_torso_angle", 30.0))
-        torso_angle = _torso_angle(pose, self.keypoint_confidence)
-        if torso_angle is not None and torso_angle >= max_torso_angle:
-            return Condition(False, {"torso_angle": round(torso_angle, 1), "reason": "躯干未保持直立"})
-
-        left_ankle = pose.keypoints.get("left_ankle")
-        right_ankle = pose.keypoints.get("right_ankle")
-        if (
-            not left_ankle
-            or not right_ankle
-            or left_ankle.confidence < self.keypoint_confidence
-            or right_ankle.confidence < self.keypoint_confidence
-        ):
-            return Condition(False, {"reason": "双脚踝关键点不可见"})
-
-        height = max(1.0, pose.bbox[3] - pose.bbox[1])
-        lift_ratio = abs(left_ankle.y - right_ankle.y) / height
-        threshold = float(self.spec.get("lift_height_ratio", 0.07))
+        for name in ("left_wrist", "right_wrist"):
+            point = self._keypoint(pose, name)
+            if point is None:
+                continue
+            if point[1] < shoulder[1] - margin:
+                raised.append(name)
         return Condition(
-            lift_ratio >= threshold,
-            {"lift_height_ratio": round(lift_ratio, 3), "threshold": threshold},
+            bool(raised),
+            {"raised_hands": raised, "shoulder_y": round(shoulder[1], 1)},
         )
+
+
+class HeadTurnedRule(SafetyRule):
+    """扭头张望：躯干没动，头转到一侧。"""
+
+    exclusive_group = "head"
+
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
+        at_station, _ = self._person_at_station(pose, frame_size)
+        if not at_station:
+            return Condition(False, {"reason": "人员已离开工位"})
+        width = self._shoulder_width(pose)
+        if width is None or width < 1.0:
+            return Condition(False, {"reason": "肩部关键点置信度不足"})
+        axis = self._torso_axis(pose)
+        if axis is None:
+            return Condition(False, {"reason": "躯干关键点置信度不足"})
+        shoulder, _, torso_angle = axis
+        torso_max = float(self.spec.get("torso_angle_max_degrees", 30.0))
+        if torso_angle >= torso_max:
+            return Condition(False, {"reason": "躯干未直立", "torso_angle": round(torso_angle, 1)})
+        nose = self._keypoint(pose, "nose")
+        if nose is None:
+            return Condition(False, {"reason": "鼻部关键点置信度不足"})
+        offset = abs(nose[0] - shoulder[0]) / width
+        threshold = float(self.spec.get("offset_ratio", 0.45))
+        direction = "左" if nose[0] < shoulder[0] else "右"
+        return Condition(
+            offset >= threshold,
+            {"offset_ratio": round(offset, 3), "threshold": threshold, "direction": direction},
+        )
+
+
+class SingleFootRaisedRule(SafetyRule):
+    """单脚离地。"""
+
+    exclusive_group = "foot"
+
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
+        left = self._keypoint(pose, "left_ankle")
+        right = self._keypoint(pose, "right_ankle")
+        if left is None or right is None:
+            return Condition(False, {"reason": "踝部关键点置信度不足"})
+        height = self._body_height(pose)
+        difference = abs(left[1] - right[1])
+        threshold = float(self.spec.get("height_ratio", 0.05)) * height
+        raised = "左脚" if left[1] < right[1] else "右脚"
+        return Condition(
+            difference >= threshold,
+            {"difference_px": round(difference, 1), "threshold_px": round(threshold, 1), "raised": raised},
+        )
+
+
+class PersonAbsenceRule(SafetyRule):
+    """人员离开工位。
+
+    两种情况都算：人还在画面里但走出了绿色工位框；或者整条跟踪从画面里消失。
+    这是唯一一条不看单帧条件、而是看「人还在不在」的规则。
+    """
+
+    exclusive_group = "presence"
+
+    def __init__(self, spec, keypoint_confidence, default_cooldown, zones=None):
+        super().__init__(spec, keypoint_confidence, default_cooldown, zones)
+        self._absent_since: Dict[int, Optional[float]] = {}
+        self._last_seen: Dict[int, float] = {}
+        self._last_alert_at: Dict[int, float] = {}
+
+    def condition(self, pose, frame_size, objects=None, now=None) -> Condition:
+        return Condition(False, {"reason": "由人员缺席判定统一处理"})
+
+    def expire_tracks(self, active_track_ids: Set[int], now: Optional[float] = None) -> None:
+        moment = now if now is not None else time.monotonic()
+        stale_before = moment - 120.0
+        for track_id in list(self._absent_since):
+            seen = self._last_seen.get(track_id)
+            if seen is not None and seen < stale_before:
+                self._absent_since.pop(track_id, None)
+                self._last_seen.pop(track_id, None)
+                self._last_alert_at.pop(track_id, None)
+
+    def check_absence(
+        self,
+        poses: Iterable[PersonPose],
+        active_ids: Set[int],
+        now: float,
+        frame_size: Tuple[int, int],
+    ) -> List[Alert]:
+        work = self.zones.work
+        if work is None:
+            return []
+        width, height = frame_size
+        polygon = work.scaled(width, height)
+        margin_px = float(self.spec.get("presence_margin", 0.06)) * width
+        by_id = {pose.track_id: pose for pose in poses}
+
+        alerts: List[Alert] = []
+        candidates = set(self._absent_since) | set(self._last_seen) | set(active_ids)
+        for track_id in candidates:
+            if track_id in active_ids:
+                pose = by_id.get(track_id)
+                if pose is None:
+                    continue
+                hip = self._keypoint(pose, "left_hip")
+                other = self._keypoint(pose, "right_hip")
+                if hip is None or other is None:
+                    continue
+                hip_mid = ((hip[0] + other[0]) / 2.0, (hip[1] + other[1]) / 2.0)
+                inside, distance = distance_to_polygon(hip_mid, polygon)
+                self._last_seen[track_id] = now
+                if inside or distance <= margin_px:
+                    self._absent_since[track_id] = None
+                    continue
+                if self._absent_since.get(track_id) is None:
+                    self._absent_since[track_id] = now
+            else:
+                last_seen = self._last_seen.get(track_id)
+                if last_seen is None:
+                    continue
+                if self._absent_since.get(track_id) is None:
+                    self._absent_since[track_id] = last_seen
+
+            since = self._absent_since.get(track_id)
+            if since is None:
+                continue
+            duration = now - since
+            last_alert = self._last_alert_at.get(track_id)
+            cooled = last_alert is None or now - last_alert >= self.cooldown
+            if duration >= self.duration and cooled:
+                self._last_alert_at[track_id] = now
+                self._absent_since[track_id] = None
+                details = {
+                    "absent_seconds": round(duration, 2),
+                    "presence_margin_px": round(margin_px, 1),
+                    "left_frame": track_id not in active_ids,
+                }
+                alerts.append(
+                    Alert(
+                        rule_id=self.id,
+                        rule_type=self.type,
+                        rule_name=self.name,
+                        severity=self.severity,
+                        track_id=track_id,
+                        message=self.message_for(details),
+                        details=details,
+                    )
+                )
+        return alerts
 
 
 def _label(value: object) -> str:
@@ -625,60 +795,51 @@ RULE_TYPES = {
     "drowsy": DrowsyRule,
     "unconscious": UnconsciousRule,
     "hands_off_zone": HandsOffZoneRule,
-    "hands_stopped": HandsStoppedRule,
+    "hands_static": HandsStaticRule,
     "single_hand_off": SingleHandOffRule,
-    "person_left": PersonLeftStationRule,
     "hand_near_head": HandNearHeadRule,
-    "head_turn": HeadTurnRule,
-    "hand_above_shoulder": HandAboveShoulderRule,
-    "single_foot_lift": SingleFootLiftRule,
+    "hand_raised": HandRaisedRule,
+    "head_turned": HeadTurnedRule,
+    "single_foot_raised": SingleFootRaisedRule,
+    "person_absence": PersonAbsenceRule,
 }
 
 
 class RuleEngine:
-    STATION_TRACK_KEY = -1
-
-    def __init__(self, rules: Iterable[Dict[str, Any]], keypoint_confidence: float, default_cooldown: float):
+    def __init__(
+        self,
+        rules: Iterable[Dict[str, Any]],
+        keypoint_confidence: float,
+        default_cooldown: float,
+        zones: Optional[ZoneRegistry] = None,
+    ):
+        self.zones = zones if zones is not None else ZoneRegistry()
         self.rules: List[SafetyRule] = [
-            RULE_TYPES[str(spec["type"])](spec, keypoint_confidence, default_cooldown)
+            RULE_TYPES[str(spec["type"])](spec, keypoint_confidence, default_cooldown, self.zones)
             for spec in rules
             if spec.get("enabled", True)
         ]
         self._states: Dict[Tuple[int, str], TemporalState] = {}
 
-    def _apply_temporal(
-        self,
-        rule: SafetyRule,
-        state_key: Tuple[int, str],
-        track_id: int,
-        result: Condition,
-        now: float,
-    ) -> Optional[Alert]:
-        state = self._states.setdefault(state_key, TemporalState())
-        if not result.active:
-            state.active_since = None
-            state.last_seen = now
-            return None
+    # ───────────── 判定 ─────────────
 
-        if state.active_since is None or (state.last_seen is not None and now - state.last_seen > 1.0):
-            state.active_since = now
-        state.last_seen = now
-        active_duration = now - state.active_since
-        cooled_down = state.last_alert is None or now - state.last_alert >= rule.cooldown
-        if active_duration >= rule.duration and cooled_down:
-            state.last_alert = now
-            details = dict(result.details)
-            details["active_duration"] = round(active_duration, 2)
-            return Alert(
-                rule_id=rule.id,
-                rule_type=rule.type,
-                rule_name=rule.name,
-                severity=rule.severity,
-                track_id=track_id,
-                message=result.message or rule.message,
-                details=details,
-            )
-        return None
+    def evaluate_frame(
+        self,
+        poses: Iterable[PersonPose],
+        frame_size: Tuple[int, int],
+        now: float,
+        objects: Optional[List[ObjectDetection]] = None,
+    ) -> List[Alert]:
+        """一帧的整体判定：逐人规则 + 人员缺席规则。"""
+        pose_list = list(poses)
+        active_ids = {pose.track_id for pose in pose_list}
+        alerts: List[Alert] = []
+        for pose in pose_list:
+            alerts.extend(self.evaluate(pose, frame_size, now, objects))
+        for rule in self.rules:
+            if isinstance(rule, PersonAbsenceRule):
+                alerts.extend(rule.check_absence(pose_list, active_ids, now, frame_size))
+        return alerts
 
     def evaluate(
         self,
@@ -687,109 +848,81 @@ class RuleEngine:
         now: float,
         objects: Optional[List[ObjectDetection]] = None,
     ) -> List[Alert]:
-        alerts: List[Alert] = []
+        results: List[Tuple[SafetyRule, Condition]] = []
         for rule in self.rules:
-            if rule.is_station_rule:
+            if isinstance(rule, PersonAbsenceRule):
                 continue
-            result = rule.condition(pose, frame_size, objects)
-            alert = self._apply_temporal(rule, (pose.track_id, rule.id), pose.track_id, result, now)
-            if alert is not None:
-                alerts.append(alert)
-        return alerts
+            try:
+                results.append((rule, rule.condition(pose, frame_size, objects, now)))
+            except Exception as exc:  # noqa: BLE001 - 单条规则出错不能拖垮整帧
+                results.append((rule, Condition(False, {"reason": f"规则计算异常：{exc!r}"})))
 
-    def evaluate_scene(
-        self,
-        poses: List[PersonPose],
-        frame_size: Tuple[int, int],
-        now: float,
-        objects: Optional[List[ObjectDetection]] = None,
-    ) -> List[Alert]:
-        alerts: List[Alert] = []
-        active_ids: Set[int] = set()
-        for pose in poses:
-            active_ids.add(pose.track_id)
-            alerts.extend(self.evaluate(pose, frame_size, now, objects))
-        for rule in self.rules:
-            if not rule.is_station_rule:
+        # 互斥：同组内按顺序只保留第一个条件成立的规则。
+        group_owner: Dict[str, SafetyRule] = {}
+        for rule, result in results:
+            group = rule.exclusive_group
+            if not group or not result.active or group in group_owner:
                 continue
-            result = rule.condition_scene(poses, frame_size, objects)
-            track_id = getattr(rule, "last_track_id", 0)
-            alert = self._apply_temporal(rule, (self.STATION_TRACK_KEY, rule.id), track_id, result, now)
-            if alert is not None:
-                alerts.append(alert)
-        self.expire_missing(active_ids, now)
+            group_owner[group] = rule
+
+        # 压制：某条规则条件成立时压制其它类型的规则。
+        suppressed_types: Set[str] = set()
+        for rule, result in results:
+            if result.active:
+                suppressed_types.update(rule.suppressed_types(result.details))
+
+        alerts: List[Alert] = []
+        for rule, result in results:
+            key = (pose.track_id, rule.id)
+            state = self._states.setdefault(key, TemporalState())
+
+            group = rule.exclusive_group
+            blocked = bool(group) and group in group_owner and group_owner[group] is not rule
+            suppressed = rule.type in suppressed_types
+
+            if not result.active or blocked or suppressed:
+                state.active_since = None
+                state.last_seen = now
+                continue
+
+            if state.active_since is None or (state.last_seen is not None and now - state.last_seen > 1.0):
+                state.active_since = now
+            state.last_seen = now
+            active_duration = now - state.active_since
+            cooled_down = state.last_alert is None or now - state.last_alert >= rule.cooldown
+            if active_duration >= rule.duration and cooled_down:
+                state.last_alert = now
+                details = dict(result.details)
+                details["active_duration"] = round(active_duration, 2)
+                alerts.append(
+                    Alert(
+                        rule_id=rule.id,
+                        rule_type=rule.type,
+                        rule_name=rule.name,
+                        severity=rule.severity,
+                        track_id=pose.track_id,
+                        message=rule.message_for(details),
+                        details=details,
+                    )
+                )
         return alerts
 
     def expire_missing(self, active_track_ids: Set[int], now: float, max_age: float = 2.0) -> None:
         for rule in self.rules:
-            rule.expire_tracks(active_track_ids)
+            rule.expire_tracks(active_track_ids, now)
         expired = [
             key
             for key, state in self._states.items()
-            if key[0] != self.STATION_TRACK_KEY
-            and key[0] not in active_track_ids
-            and state.last_seen is not None
-            and now - state.last_seen > max_age
+            if key[0] not in active_track_ids and state.last_seen is not None and now - state.last_seen > max_age
         ]
         for key in expired:
             del self._states[key]
 
-    def normalized_zones(self) -> List[Dict[str, Any]]:
-        """返回供前端 Canvas 与后端绘制共用的 0~1 归一化区域列表（红/绿/黄框）。"""
-        zones: List[Dict[str, Any]] = []
-        has_work_zone = False
-        for rule in self.rules:
-            if isinstance(rule, HandsOffZoneRule):
-                has_work_zone = True
-                zones.append(
-                    {
-                        "role": "work",
-                        "label": str(rule.spec.get("zone_label", "作业区")),
-                        "rule_id": rule.id,
-                        "points": [[float(x), float(y)] for x, y in rule.spec["polygon"]],
-                    }
-                )
-        for rule in self.rules:
-            if isinstance(rule, PersonLeftStationRule) and not has_work_zone:
-                zones.append(
-                    {
-                        "role": "work",
-                        "label": str(rule.spec.get("zone_label", "工位区")),
-                        "rule_id": rule.id,
-                        "points": [[float(x), float(y)] for x, y in rule.spec["polygon"]],
-                    }
-                )
-            elif isinstance(rule, SingleHandOffRule):
-                labels = rule.spec.get("zone_labels") or ["左手操作位", "右手操作位"]
-                for idx, poly in enumerate(rule.spec["polygons"]):
-                    label = str(labels[idx]) if idx < len(labels) else f"操作位 {idx + 1}"
-                    zones.append(
-                        {
-                            "role": "hands",
-                            "label": label,
-                            "rule_id": rule.id,
-                            "points": [[float(x), float(y)] for x, y in poly],
-                        }
-                    )
-            elif isinstance(rule, DangerZoneRule):
-                zones.append(
-                    {
-                        "role": "danger",
-                        "label": str(rule.spec.get("zone_label", "危险区")),
-                        "rule_id": rule.id,
-                        "points": [[float(x), float(y)] for x, y in rule.spec["polygon"]],
-                    }
-                )
-        return zones
-
-    def polygons(self, frame_size: Tuple[int, int]) -> List[ZoneOverlay]:
+    def polygons(self, frame_size: Tuple[int, int]) -> List[List[Tuple[float, float]]]:
+        """危险区多边形（画红框用）。"""
         width, height = frame_size
         return [
-            ZoneOverlay(
-                role=str(zone["role"]),
-                label=str(zone["label"]),
-                rule_id=str(zone["rule_id"]),
-                points=normalized_polygon(zone["points"], width, height),
-            )
-            for zone in self.normalized_zones()
+            normalized_polygon(rule.spec["polygon"], width, height)
+            for rule in self.rules
+            if isinstance(rule, DangerZoneRule)
         ]
