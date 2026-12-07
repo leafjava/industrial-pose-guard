@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#f8fafc">
     <meta name="description" content="事件中心：工位、规则、级别、依据与喇叭播报结果的可核对记录。">
     <title>事件中心 · 流水线高危作业</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="stylesheet" href="/static/safety/design-system.css">
     <link rel="stylesheet" href="/static/safety/console.css">
     <link rel="stylesheet" href="/static/safety/events.css">
@@ -15,23 +16,24 @@
 
 <header class="topbar">
     <div class="topbar-inner">
-        <a href="/" class="icon-btn" aria-label="返回首页" title="返回首页">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11.5 6-6 6 6 6"/></svg>
-        </a>
-        <span class="brand">
+        <a href="/" class="brand" aria-label="Industrial Pose Guard 首页">
             <span class="brand-mark" aria-hidden="true">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.3 3 8.3 7.5 9.6 4.5-1.3 7.5-5.3 7.5-9.6V6z"/></svg>
             </span>
             <span class="brand-name">Industrial Pose Guard</span>
-        </span>
+        </a>
         <span class="topbar-divider" aria-hidden="true"></span>
         <span class="station-id">
             <strong>{{ camera_name }}</strong>
             <span>事件中心</span>
         </span>
+        <nav class="nav-tabs" aria-label="主导航">
+            <a href="/safety/monitor" class="nav-tab">在岗实时监测</a>
+            <a href="/safety/events" class="nav-tab" aria-current="page">事件中心</a>
+            <a href="/coach" class="nav-tab">班前热身矫正</a>
+        </nav>
         <div class="topbar-meta">
             <span class="pill good"><i class="live-dot" style="animation:none"></i>在线</span>
-            <a href="/safety/monitor" class="btn btn-ghost btn-sm">实时监测</a>
         </div>
     </div>
 </header>

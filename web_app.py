@@ -423,6 +423,12 @@ def process_video_file(filepath, filename):
 
 # --- 路由 ---
 
+@app.route('/favicon.ico')
+def favicon():
+    """浏览器默认会请求 /favicon.ico；指向仓库里的盾牌图标，避免控制台 404。"""
+    return send_from_directory('static', 'favicon.svg', mimetype='image/svg+xml')
+
+
 @app.route('/local_videos/<path:filename>')
 def serve_video(filename):
     if not os.path.isdir(VIDEO_DIR):
@@ -433,14 +439,21 @@ def serve_video(filename):
         os.path.basename(playable_path),
     )
 
+def _station_name():
+    """顶栏工位标识：读安全监测配置里的 camera.name，读不到时退回 1号工位。"""
+    if not SAFETY_CONFIG:
+        return "1号工位"
+    return (SAFETY_CONFIG.get("camera") or {}).get("name") or "1号工位"
+
+
 @app.route('/')
 def home():
-    return render_template('home.html')
+    return render_template('home.html', camera_name=_station_name())
 
 
 @app.route('/coach')
 def coach():
-    return render_template('index.html', result=None, error=None, exercises=LIVE_EXERCISES)
+    return render_template('index.html', result=None, error=None, exercises=LIVE_EXERCISES, camera_name=_station_name())
 
 
 @app.route('/certification')

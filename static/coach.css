@@ -1,103 +1,484 @@
 /* ==========================================================================
-   练了么 — /coach layout
-   Stage left, instruments right. The stage never scrolls out from under you.
+   Industrial Pose Guard — /coach（班前热身与标准作业姿态矫正）
+   与 /safety/monitor 同一套仪表盘语言：冷灰底、1px 边框、无大圆角与大阴影。
+   深色面只有一块：摄像头取景窗（.video-stage）。
    ========================================================================== */
 
+body.coach-page {
+    background: var(--bg);
+    background-image: none;
+    min-height: 100vh;
+}
+
+/* --------------------------------------------------------------------------
+   顶部结果带：当前项目 / 当前主提示 / 本组次数
+   结构与 /safety/monitor 的 .result-band 一致
+   -------------------------------------------------------------------------- */
+.coach-band {
+    position: relative;
+    display: grid;
+    grid-template-columns: 268px minmax(0, 1fr) 236px;
+    gap: var(--sp-8);
+    align-items: center;
+    min-height: var(--band-h);
+    padding: var(--sp-4) var(--sp-8);
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    transition: background var(--t) var(--ease);
+}
+
+.coach-band::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 5px;
+    background: var(--n-300);
+    transition: background var(--t) var(--ease);
+}
+
+.coach-band[data-state="safe"]::before {
+    background: var(--safe-500);
+}
+
+.coach-band[data-state="warning"]::before {
+    background: var(--warn-500);
+}
+
+.coach-band[data-state="critical"]::before {
+    background: var(--danger-500);
+}
+
+.band-state {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-width: 0;
+}
+
+.band-state-copy {
+    min-width: 0;
+}
+
+.state-icon {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    color: var(--n-400);
+}
+
+.coach-band[data-state="safe"] .state-icon {
+    color: var(--safe-600);
+}
+
+.coach-band[data-state="warning"] .state-icon {
+    color: var(--warn-text);
+}
+
+.coach-band[data-state="critical"] .state-icon {
+    color: var(--danger-text);
+}
+
+.state-word {
+    font-size: var(--fs-28);
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--n-600);
+    white-space: nowrap;
+}
+
+.coach-band[data-state="safe"] .state-word {
+    color: var(--safe-text);
+}
+
+.coach-band[data-state="warning"] .state-word {
+    color: var(--warn-text);
+}
+
+.coach-band[data-state="critical"] .state-word {
+    color: var(--danger-text);
+}
+
+.station-name {
+    margin-top: 1px;
+    font-size: var(--fs-14);
+    font-weight: 600;
+    color: var(--n-800);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.state-sub {
+    font-size: var(--fs-12);
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.band-message {
+    min-width: 0;
+}
+
+.alert-sentence {
+    font-size: var(--fs-20);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--n-900);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.alert-sentence.is-muted {
+    font-size: var(--fs-16);
+    font-weight: 500;
+    color: var(--text-3);
+}
+
+.alert-meta {
+    margin-top: 3px;
+    font-size: var(--fs-12);
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.band-count {
+    text-align: right;
+}
+
+.count-label {
+    font-size: var(--fs-11);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--text-3);
+}
+
+.count-value {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 4px;
+    font-size: var(--fs-56);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--n-900);
+}
+
+.count-value.is-zero {
+    color: var(--n-300);
+}
+
+.count-value i {
+    font-size: var(--fs-15);
+    font-style: normal;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--text-3);
+}
+
+.count-sub {
+    font-size: var(--fs-12);
+    color: var(--text-3);
+    white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   主体两列
+   -------------------------------------------------------------------------- */
 .app-shell {
     width: 100%;
-    max-width: var(--shell-wide);
+    max-width: var(--page-max);
     margin-inline: auto;
-    padding: clamp(14px, 2vw, 22px) clamp(14px, 2.4vw, 26px) clamp(24px, 3vw, 40px);
+    padding: var(--sp-5) var(--sp-8) var(--sp-8);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 348px;
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: var(--sp-5);
     align-items: start;
 }
 
 .stage {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     min-width: 0;
     position: sticky;
-    top: 72px;
+    top: calc(var(--topbar-h) + 12px);
 }
 
 .stage-header {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
 }
 
 .stage-title {
-    font-size: clamp(21px, 2.4vw, 27px);
-    font-weight: 690;
-    letter-spacing: -0.032em;
+    font-size: clamp(19px, 2vw, 23px);
+    font-weight: 680;
+    letter-spacing: -0.022em;
+    line-height: 1.28;
 }
 
 .stage-copy {
     margin-top: 5px;
-    font-size: 13.5px;
+    font-size: var(--fs-13);
     line-height: 1.6;
     color: var(--text-2);
-    max-width: 62ch;
+    max-width: 66ch;
 }
 
-.video-stage {
-    aspect-ratio: 16 / 9;
-    width: 100%;
+/* 高频动作快捷切换 */
+.quick-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
-/* --------------------------------------------------------------------------
-   Setup strip beneath the stage
-   -------------------------------------------------------------------------- */
-.setup-strip {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
-    gap: 1px;
-    background: var(--line);
-    border: 1px solid var(--line);
-    border-radius: var(--r-xl);
-    overflow: hidden;
-    box-shadow: var(--sh-sm);
+.quick-label {
+    font-size: var(--fs-11);
+    font-weight: 650;
+    letter-spacing: 0.07em;
+    color: var(--text-3);
+    white-space: nowrap;
 }
 
-.setup-copy {
-    background: var(--surface);
-    padding: 13px 16px;
+.quick-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
     min-width: 0;
 }
 
+.quick-tab {
+    height: 30px;
+    padding: 0 11px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: var(--fs-12);
+    font-weight: 550;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+        color var(--t-fast) var(--ease);
+}
+
+.quick-tab:hover {
+    border-color: var(--line-heavy);
+    color: var(--text);
+}
+
+.quick-tab.is-on,
+.quick-tab[aria-pressed="true"] {
+    background: var(--b-50);
+    border-color: var(--b-200);
+    color: var(--b-700);
+    font-weight: 600;
+}
+
+/* 取景窗：与 /safety/monitor 的 .camera-panel 对齐 */
+.video-stage {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    border-radius: var(--r-xl);
+    border: 1px solid #1c2837;
+    background: var(--vp-bg);
+    box-shadow: 0 1px 2px rgba(10, 18, 30, 0.12), 0 24px 48px -28px rgba(10, 18, 30, 0.5);
+}
+
+/* 状态光圈收成 1px 描边：只表达安全语义，不做氛围光 */
+.video-stage[data-tone="good"] {
+    border-color: rgba(52, 199, 89, 0.55);
+    box-shadow: 0 0 0 1px rgba(52, 199, 89, 0.18), 0 24px 48px -28px rgba(10, 18, 30, 0.5);
+}
+
+.video-stage[data-tone="warn"] {
+    border-color: rgba(224, 147, 11, 0.55);
+    box-shadow: 0 0 0 1px rgba(224, 147, 11, 0.18), 0 24px 48px -28px rgba(10, 18, 30, 0.5);
+}
+
+.video-stage[data-tone="alert"] {
+    border-color: rgba(240, 80, 63, 0.6);
+    box-shadow: 0 0 0 1px rgba(240, 80, 63, 0.2), 0 24px 48px -28px rgba(10, 18, 30, 0.5);
+}
+
+/* 站位条 */
+.setup-strip {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
+    border-radius: var(--r-md);
+    box-shadow: none;
+}
+
+.setup-copy {
+    padding: 11px 14px;
+}
+
 .setup-label {
-    display: block;
-    font-size: 10.5px;
-    font-weight: 640;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--text-4);
-    margin-bottom: 3px;
+    font-size: var(--fs-10);
+    letter-spacing: 0.08em;
 }
 
 .setup-tip {
-    display: block;
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text-2);
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: var(--fs-12);
 }
 
 .setup-toggle {
-    background: var(--surface);
-    display: flex;
-    align-items: center;
-    padding: 13px 18px;
+    padding: 11px 16px;
 }
 
 /* --------------------------------------------------------------------------
-   Responsive
+   右栏：更紧凑的工业面板
+   -------------------------------------------------------------------------- */
+.rail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.rail-section {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    box-shadow: none;
+    padding: 16px;
+}
+
+.section-heading {
+    margin: 0 0 12px;
+    font-size: var(--fs-11);
+    font-weight: 650;
+    letter-spacing: 0.07em;
+}
+
+.field-label {
+    font-size: var(--fs-12);
+    margin-bottom: 6px;
+}
+
+.field-label + .select {
+    margin-bottom: 12px;
+}
+
+.select {
+    min-height: 38px;
+    font-size: var(--fs-13);
+}
+
+.button-grid {
+    gap: 7px;
+}
+
+.button-grid .btn {
+    min-height: 36px;
+    font-size: var(--fs-13);
+}
+
+.status-copy {
+    margin-top: 10px;
+    padding-top: 10px;
+    font-size: var(--fs-12);
+    line-height: 1.6;
+}
+
+/* 四格状态：收小字号与留白 */
+.metrics-grid {
+    border-radius: var(--r-sm);
+}
+
+.metric {
+    padding: 9px 12px 10px;
+}
+
+.metric .metric-label {
+    font-size: var(--fs-10);
+    letter-spacing: 0.06em;
+}
+
+.metric .metric-value {
+    margin-top: 2px;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+}
+
+.metric:first-child .metric-value {
+    color: var(--n-900);
+}
+
+/* 实时纠错 */
+.feedback-main {
+    font-size: var(--fs-14);
+    font-weight: 600;
+    letter-spacing: -0.012em;
+}
+
+.feedback-sub {
+    margin-top: 5px;
+    font-size: var(--fs-12);
+}
+
+.cue-log {
+    margin-top: 12px;
+    padding-top: 10px;
+    gap: 1px;
+    max-height: 176px;
+}
+
+.cue-log li {
+    padding: 6px 8px;
+    font-size: var(--fs-12);
+}
+
+.cue-log li:first-child {
+    background: var(--warn-50);
+    color: var(--warn-700);
+}
+
+/* 本组总结：去掉渐变底，回到白底细边框 */
+.summary-panel {
+    border-color: var(--line);
+    background: var(--surface);
+}
+
+.summary-grid {
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.summary-item {
+    padding: 10px 12px;
+    border-radius: var(--r-sm);
+}
+
+.summary-item .metric-value {
+    margin-top: 2px;
+    font-size: 18px;
+}
+
+.summary-list li {
+    padding: 8px 10px;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-12);
+}
+
+.error-banner {
+    border-radius: var(--r-md);
+    font-size: var(--fs-13);
+}
+
+/* --------------------------------------------------------------------------
+   响应式
    -------------------------------------------------------------------------- */
 @media (max-width: 1180px) {
     .app-shell {
@@ -107,16 +488,53 @@
     .stage {
         position: static;
     }
+
+    .coach-band {
+        grid-template-columns: 240px minmax(0, 1fr) 190px;
+        gap: var(--sp-5);
+        padding-inline: var(--sp-5);
+    }
+}
+
+@media (max-width: 860px) {
+    .coach-band {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--sp-3);
+        padding-block: var(--sp-4);
+    }
+
+    .band-count {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        text-align: left;
+    }
+
+    .count-value {
+        font-size: var(--fs-28);
+        justify-content: flex-start;
+    }
+
+    .state-word {
+        font-size: var(--fs-24);
+    }
+
+    .alert-sentence {
+        white-space: normal;
+    }
 }
 
 @media (max-width: 720px) {
+    .app-shell {
+        padding-inline: var(--sp-4);
+    }
+
     .setup-strip {
         grid-template-columns: minmax(0, 1fr);
     }
 
     .video-stage {
         aspect-ratio: 4 / 3;
-        border-radius: var(--r-xl);
     }
 
     .overlay-bottom {
@@ -126,5 +544,11 @@
 
     .cue-card {
         max-width: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .count-value {
+        transition: none;
     }
 }

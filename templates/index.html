@@ -3,41 +3,83 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#f8fafc">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f4f6f9">
     <title>班前热身与标准作业姿态矫正 · Industrial Pose Guard</title>
-    <link rel="stylesheet" href="/static/design-system.css">
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/safety/design-system.css">
     <link rel="stylesheet" href="/static/console.css">
     <link rel="stylesheet" href="/static/coach.css">
     <link rel="stylesheet" href="/static/ghost-coach.css">
 </head>
-<body>
+<body class="coach-page">
 
+<!-- ══════════════════════════════ 全站统一顶栏 ══════════════════════════════ -->
 <header class="topbar">
     <div class="topbar-inner">
-        <a href="/" class="back-link">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11.5 6-6 6 6 6"/></svg>
-            返回首页
+        <a href="/" class="brand" aria-label="Industrial Pose Guard 首页">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.3 3 8.3 7.5 9.6 4.5-1.3 7.5-5.3 7.5-9.6V6z"/></svg>
+            </span>
+            <span class="brand-name">Industrial Pose Guard</span>
         </a>
-        <div class="topbar-divider" aria-hidden="true"></div>
-        <div class="topbar-title">
-            <h1>班前热身与姿态矫正</h1>
-            <span>同一台工位摄像头 · 班前 3 分钟防劳损热身与安全搬运发力训练</span>
-        </div>
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <span class="station-id">
+            <strong>{{ camera_name | default('1号工位') }}</strong>
+            <span>班前热身矫正</span>
+        </span>
+        <nav class="nav-tabs" aria-label="主导航">
+            <a href="/safety/monitor" class="nav-tab">在岗实时监测</a>
+            <a href="/safety/events" class="nav-tab">事件中心</a>
+            <a href="/coach" class="nav-tab" aria-current="page">班前热身矫正</a>
+        </nav>
         <div class="topbar-meta">
-            <a href="/safety/monitor" class="pill" style="text-decoration:none;color:#2563eb;border-color:#bfdbfe;background:#eff6ff;">去在岗实时监测 →</a>
             <div class="pill" id="cameraStatePill">摄像头未开启</div>
+            <a href="/safety/monitor" class="btn btn-primary btn-sm">去在岗实时监测 →</a>
         </div>
     </div>
 </header>
+
+<!-- 结果带：当前项目 / 当前主提示 / 本组次数 -->
+<section class="coach-band" id="coachBand" data-state="idle" aria-label="本组热身状态">
+    <div class="band-state">
+        <span class="state-icon" id="coachStateIcon" aria-hidden="true"></span>
+        <div class="band-state-copy">
+            <div class="state-word" id="coachStateWord">热身待开始</div>
+            <div class="station-name" id="coachProject">屈膝搬运姿势矫正</div>
+            <div class="state-sub" id="coachStateSub">打开摄像头后开始</div>
+        </div>
+    </div>
+
+    <div class="band-message">
+        <div class="alert-sentence is-muted" id="coachCue">站到画面中央，让全身入镜</div>
+        <div class="alert-meta" id="coachMeta">本组目标 10 次 · 班前防劳损热身</div>
+    </div>
+
+    <div class="band-count">
+        <div class="count-label">本组次数</div>
+        <div class="count-value is-zero"><span id="coachReps">0</span><i>/ 10 次</i></div>
+        <div class="count-sub" id="coachCountSub">班前防劳损热身</div>
+    </div>
+</section>
 
 <main class="app-shell">
     <section class="stage">
         <header class="stage-header">
             <div>
-                <h2 class="stage-title">班前防劳损热身 · 标准作业姿态矫正</h2>
+                <h1 class="stage-title">班前防劳损热身 · 标准作业姿态矫正</h1>
                 <p class="stage-copy">上岗前用同一台工位摄像头活动关节、练对屈膝搬运与上肢发力姿势，实时骨架箭头与语音同步纠错，降低腰背劳损与关节扭伤风险。</p>
             </div>
         </header>
+
+        <div class="quick-row">
+            <span class="quick-label">高频动作</span>
+            <div class="quick-tabs" id="quickTabs" role="group" aria-label="高频班前动作">
+                <button type="button" class="quick-tab is-on" data-exercise="squats" aria-pressed="true">屈膝搬运（深蹲）</button>
+                <button type="button" class="quick-tab" data-exercise="bicep_curls" aria-pressed="false">上肢提拉（弯举）</button>
+                <button type="button" class="quick-tab" data-exercise="pushups" aria-pressed="false">肩背激活（俯卧撑）</button>
+            </div>
+        </div>
 
         <div class="video-stage">
             <video id="cameraPreview" autoplay playsinline muted></video>
@@ -109,9 +151,9 @@
         {% endif %}
 
         <section class="rail-section">
-            <h2 class="section-heading">班前热身与矫正控制</h2>
+            <h2 class="section-heading">热身与矫正控制</h2>
 
-            <label class="field-label" for="modeSelect">识别模式</label>
+            <label class="field-label" for="modeSelect">识别方式</label>
             <select id="modeSelect" class="select">
                 <option value="manual">手动选择项目</option>
                 <option value="auto">自动识别动作</option>
@@ -169,7 +211,7 @@
                     <div class="metric-value" id="statusText">空闲</div>
                 </div>
                 <div class="metric">
-                    <span class="metric-label">识别模式</span>
+                    <span class="metric-label">识别方式</span>
                     <div class="metric-value" id="recognizedActionMetric">手动</div>
                 </div>
             </div>
@@ -183,14 +225,14 @@
         </section>
 
         <section class="rail-section summary-panel" id="summaryPanel" hidden>
-            <h2 class="section-heading">训练总结</h2>
+            <h2 class="section-heading">本组总结</h2>
             <div class="summary-grid">
                 <div class="summary-item">
                     <span class="metric-label">完成次数</span>
                     <div class="metric-value" id="summaryReps">0</div>
                 </div>
                 <div class="summary-item">
-                    <span class="metric-label">训练时长</span>
+                    <span class="metric-label">用时</span>
                     <div class="metric-value" id="summaryDuration">0.0s</div>
                 </div>
             </div>
@@ -267,6 +309,28 @@
         const summaryNextFocus = document.getElementById("summaryNextFocus");
         const summaryEncouragement = document.getElementById("summaryEncouragement");
         const summaryMistakes = document.getElementById("summaryMistakes");
+        const quickTabs = document.getElementById("quickTabs");
+
+        /* ---- 顶部结果带：当前项目 / 主提示 / 本组次数 ---- */
+        const coachBand = document.getElementById("coachBand");
+        const coachStateWord = document.getElementById("coachStateWord");
+        const coachStateIcon = document.getElementById("coachStateIcon");
+        const coachProject = document.getElementById("coachProject");
+        const coachStateSub = document.getElementById("coachStateSub");
+        const coachCue = document.getElementById("coachCue");
+        const coachMeta = document.getElementById("coachMeta");
+        const coachReps = document.getElementById("coachReps");
+        const coachCountSub = document.getElementById("coachCountSub");
+
+        const GROUP_TARGET = 10;
+        const BAND_ICON = {
+            safe: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8"/></svg>',
+            warning: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2 21.4 20H2.6z"/><path d="M12 9.6v4.2"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>',
+            critical: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8.2 2.6h7.6L21.4 8.2v7.6L15.8 21.4H8.2L2.6 15.8V8.2z"/><path d="M12 7.6v5"/><circle cx="12" cy="16.2" r=".9" fill="currentColor" stroke="none"/></svg>',
+            idle: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/></svg>'
+        };
+        const BAND_STATE = { idle: "idle", good: "safe", warn: "warning", alert: "critical" };
+        const BAND_WORD = { idle: "热身待开始", safe: "姿态稳定", warning: "需要调整", critical: "立即纠正" };
 
         let mediaStream = null;
         let activeSessionId = "";
@@ -299,7 +363,7 @@
             specialized: "专项纠错",
             fallback: "回退动作",
             warming: "预热中",
-            offline: "模型离线",
+            offline: "识别未就绪",
         };
 
         function modeLabel() {
@@ -316,6 +380,49 @@
 
         function coachingModeLabel(mode) {
             return coachingModeLabels[mode] || mode || "手动";
+        }
+
+        /* 选项文案去掉括号里的热身说明，只留岗位看得懂的项目名 */
+        function projectLabel() {
+            const option = exerciseSelect.options[exerciseSelect.selectedIndex];
+            const text = option ? option.textContent : "";
+            return text.replace(/（[^）]*）/g, "").trim() || "班前热身";
+        }
+
+        function setBandState(state, word, sub) {
+            if (!coachBand) return;
+            coachBand.dataset.state = state;
+            if (coachStateIcon) coachStateIcon.innerHTML = BAND_ICON[state] || BAND_ICON.idle;
+            if (coachStateWord && word) coachStateWord.textContent = word;
+            if (coachStateSub && typeof sub === "string") coachStateSub.textContent = sub;
+        }
+
+        function updateBandProgress(reps) {
+            if (!coachReps) return;
+            coachReps.textContent = String(reps);
+            const holder = coachReps.parentElement;
+            if (holder) holder.classList.toggle("is-zero", reps <= 0);
+            if (coachCountSub) {
+                coachCountSub.textContent = reps >= GROUP_TARGET ? "本组达标 · 可以结束看总结" : "班前防劳损热身";
+            }
+            if (coachMeta) {
+                coachMeta.textContent = activeSessionId
+                    ? `已完成 ${reps} 次 · 目标 ${GROUP_TARGET} 次`
+                    : `本组目标 ${GROUP_TARGET} 次 · 班前防劳损热身`;
+            }
+        }
+
+        function updateBandProject() {
+            if (coachProject) coachProject.textContent = projectLabel();
+        }
+
+        function syncQuickTabs() {
+            if (!quickTabs) return;
+            Array.prototype.forEach.call(quickTabs.querySelectorAll(".quick-tab"), function (tab) {
+                const on = tab.dataset.exercise === exerciseSelect.value;
+                tab.classList.toggle("is-on", on);
+                tab.setAttribute("aria-pressed", on ? "true" : "false");
+            });
         }
 
         function setBadgeState(mode, text) {
@@ -336,6 +443,8 @@
 
         function updateExerciseTip() {
             const selected = exerciseCatalog[exerciseSelect.value];
+            updateBandProject();
+            syncQuickTabs();
             if (!selected) {
                 exerciseTip.textContent = "请选择动作，加载对应的入镜提示。";
                 exerciseBadge.textContent = "请选择动作";
@@ -404,6 +513,7 @@
         }
 
         function renderFeedback(payload) {
+            const reps = Number(payload.rep_count ?? 0);
             repCount.textContent = String(payload.rep_count ?? 0);
             repCountOverlay.textContent = String(payload.rep_count ?? 0);
             phaseText.textContent = phaseLabel(payload.phase);
@@ -417,6 +527,17 @@
             setBadgeState(payload.status_color || "warn", statusLabel(payload.status_color || "warn"));
             exerciseBadge.textContent = payload.active_exercise_label || exerciseBadge.textContent;
             ghostCoachOverlay.update(payload.ghost_coach);
+
+            const bandState = BAND_STATE[payload.status_color || "idle"] || "idle";
+            if (coachCue) {
+                coachCue.textContent = payload.primary_cue || "这一下很稳，继续保持现在的节奏。";
+                coachCue.classList.toggle("is-muted", !payload.primary_cue);
+            }
+            if ((payload.mode || "manual") === "auto" && payload.active_exercise_label && coachProject) {
+                coachProject.textContent = payload.active_exercise_label;
+            }
+            setBandState(bandState, BAND_WORD[bandState], `${phaseLabel(payload.phase)} · 第 ${reps} 次`);
+            updateBandProgress(reps);
 
             if ((payload.mode || "manual") === "auto") {
                 if (payload.recognition_state === "recognized" && payload.active_exercise_label) {
@@ -432,7 +553,7 @@
                         recognizedActionMetric.textContent = coachingModeLabel("fallback");
                     }
                 } else if (payload.recognition_state === "model_unavailable") {
-                    recognizedAction.textContent = "自动识别 - 模型未加载";
+                    recognizedAction.textContent = "自动识别 - 识别未就绪";
                     recognizedActionMetric.textContent = coachingModeLabel("offline");
                 } else {
                     recognizedAction.textContent = `自动识别 - 预热中 - 回退动作 ${payload.exercise_label || ""}`.trim();
@@ -491,10 +612,13 @@
                     primaryCueOverlay.textContent = "摄像头已就绪，点击右侧「开始训练」。";
                     secondaryCue.textContent = "请让动作部位完整入镜（如二头弯举需拍到肩、肘、腕）。";
                     secondaryCueOverlay.textContent = "请让动作部位完整入镜（如二头弯举需拍到肩、肘、腕）。";
+                    if (coachCue) coachCue.textContent = "摄像头已就绪，点击「开始训练」";
+                    setBandState("idle", "摄像头已就绪", "点击「开始训练」开始本组");
                 }
             } catch (error) {
                 setCameraPill("摄像头不可用", "alert");
                 cameraStatus.textContent = "摄像头权限被拒绝，或者当前设备无法访问摄像头。";
+                setBandState("critical", "摄像头不可用", "检查浏览器权限后重试");
             }
         }
 
@@ -585,13 +709,17 @@
             await ensureSession();
             setButtonState("running");
             setCameraPill("训练进行中", "good");
-            setBadgeState("warn", "识别中");
+            setBadgeState("", "识别中");
             statusText.textContent = "识别中";
             primaryCue.textContent = "正在分析姿态，请保持动作部位完整入镜…";
             primaryCueOverlay.textContent = "正在分析姿态，请保持动作部位完整入镜…";
             secondaryCue.textContent = exerciseTip.textContent || "系统正在实时检测你的动作节奏。";
             secondaryCueOverlay.textContent = exerciseTip.textContent || "系统正在实时检测你的动作节奏。";
             cameraStatus.textContent = "训练进行中。系统会每隔几百毫秒更新一次识别和纠错。";
+            updateBandProgress(0);
+            updateBandProject();
+            setBandState("safe", "监测中", "已经接管画面 · 第 0 次");
+            if (coachCue) coachCue.textContent = "正在分析姿态，请保持动作部位完整入镜…";
             startFrameLoop();
         }
 
@@ -605,6 +733,7 @@
             setCameraPill("已暂停", "warn");
             cameraStatus.textContent = "训练已暂停。点击“开始训练”继续。";
             setStateOverlay.textContent = "训练已暂停";
+            setBandState("idle", "本组已暂停", "点击「开始训练」继续");
         }
 
         async function endSet() {
@@ -631,6 +760,8 @@
             recognizedAction.textContent = `${modeLabel()}待命中`;
             recognizedActionMetric.textContent = coachingModeLabel(modeSelect.value);
             ghostCoachOverlay.reset("本组视觉引导已结束");
+            setBandState("idle", "本组已结束", "可以在右侧查看本组总结");
+            if (coachCue) coachCue.textContent = "本组结束，看一下总结里的下一步重点";
 
             try {
                 const response = await fetch("/api/session/stop", {
@@ -648,6 +779,25 @@
             } catch (error) {
                 cameraStatus.textContent = error.message;
             }
+        }
+
+        if (quickTabs) {
+            quickTabs.addEventListener("click", (event) => {
+                const tab = event.target.closest(".quick-tab");
+                if (!tab) {
+                    return;
+                }
+                const exerciseId = tab.dataset.exercise;
+                const option = exerciseSelect.querySelector(`option[value="${exerciseId}"]`);
+                if (!option) {
+                    return;
+                }
+                exerciseSelect.value = exerciseId;
+                updateExerciseTip();
+                if (activeSessionId) {
+                    cameraStatus.textContent = "动作已切换。建议先结束当前这一组，再开始新的动作。";
+                }
+            });
         }
 
         openCameraBtn.addEventListener("click", openCamera);
@@ -671,7 +821,7 @@
         modeSelect.addEventListener("change", () => {
             updateExerciseTip();
             if (activeSessionId) {
-                cameraStatus.textContent = "识别模式已切换，接下来的画面会按新的模式处理。";
+                cameraStatus.textContent = "识别方式已切换，接下来的画面会按新的方式处理。";
             }
         });
         voiceToggle.addEventListener("change", () => {
@@ -702,7 +852,9 @@
 
         updateExerciseTip();
         setButtonState("idle");
-        setBadgeState("warn", "等待中");
+        setBadgeState("", "等待中");
+        updateBandProgress(0);
+        setBandState("idle", "热身待开始", "打开摄像头后开始");
         startGhostCoachHarnessDemo();
     </script>
 </body>
