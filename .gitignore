@@ -105,3 +105,8 @@ data/safety/*.db-journal
 data/safety/*.db-wal
 data/safety/*.db-shm
 data/safety/snapshots/
+
+# Office / WPS temp lock files
+~$*.pptx
+~$*.docx
+~$*.xlsx
