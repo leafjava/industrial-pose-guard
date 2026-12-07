@@ -30,6 +30,7 @@ from flask import (
 from . import __version__
 from .events import EventStore
 from .monitor import SafetyMonitor
+from .rules import RuleEngine
 
 LOGGER = logging.getLogger(__name__)
 
@@ -48,6 +49,13 @@ def create_blueprint(config: dict[str, Any]) -> Blueprint:
     camera_cfg = config.get("camera", {})
     ppe_cfg = config.get("ppe_model", {})
     rules_cfg = config.get("rules", [])
+    model_cfg = config.get("model", {})
+    alerts_cfg = config.get("alerts", {})
+    preview_zones = RuleEngine(
+        rules_cfg,
+        float(model_cfg.get("keypoint_confidence", 0.35)),
+        float(alerts_cfg.get("default_cooldown_seconds", 8.0)),
+    ).normalized_zones()
 
     # 懒加载单例：第一次 /safety/api/frame 命中时才把 YOLO 模型载入内存。
     monitor_state: dict[str, Any] = {"instance": None, "lock": threading.Lock(), "last_error": None}
@@ -98,12 +106,14 @@ def create_blueprint(config: dict[str, Any]) -> Blueprint:
             source_label=_format_source(camera_cfg.get("source", "—")),
             alerts_voice=bool(config.get("alerts", {}).get("voice_enabled", True)),
             alerts_save_snapshots=bool(config.get("alerts", {}).get("save_snapshots", True)),
+            zones=preview_zones,
             rules_active=[
                 {
                     "id": rule.get("id", ""),
                     "name": rule.get("name", rule.get("id", "")),
                     "type": rule.get("type", ""),
                     "severity": rule.get("severity", "medium"),
+                    "message": rule.get("message", ""),
                     "duration": rule.get("duration_seconds", 0.0),
                     "cooldown": rule.get("cooldown_seconds", 0.0),
                 }
@@ -160,6 +170,7 @@ def create_blueprint(config: dict[str, Any]) -> Blueprint:
                     "save_snapshots": bool(config.get("alerts", {}).get("save_snapshots", True)),
                     "default_cooldown_seconds": config.get("alerts", {}).get("default_cooldown_seconds", 8.0),
                 },
+                "zones": preview_zones,
             }
         )
 
@@ -232,9 +243,14 @@ def create_blueprint(config: dict[str, Any]) -> Blueprint:
                 500,
             )
 
-        # 拉最近一条未确认告警作为本帧的"最新结果"返回，避免每次全量查库
-        recent = store.list(limit=1, offset=0)
-        latest = recent[0] if recent else None
+        # 优先返回本帧新触发的告警，同时保留 latest_event 字段兼容旧调用方
+        frame_events = list(getattr(monitor, "last_frame_events", []))
+        frame_poses = list(getattr(monitor, "last_frame_poses", []))
+        if frame_events:
+            latest = frame_events[-1]
+        else:
+            recent = store.list(limit=1, offset=0)
+            latest = recent[0] if recent else None
         elapsed_ms = int((time.monotonic() - started) * 1000)
 
         return jsonify(
@@ -242,6 +258,9 @@ def create_blueprint(config: dict[str, Any]) -> Blueprint:
                 "status": "ok",
                 "processed_ms": elapsed_ms,
                 "should_quit": bool(should_quit),
+                "alerts": frame_events,
+                "poses": frame_poses,
+                "zones": preview_zones,
                 "latest_event": latest,
             }
         )

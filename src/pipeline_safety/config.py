@@ -57,7 +57,22 @@ def _validate(config: Dict[str, Any]) -> None:
         raise ConfigError("rules 必须是非空数组")
 
     rule_ids = set()
-    supported = {"bend", "fall", "danger_zone", "no_helmet", "drowsy", "unconscious"}
+    supported = {
+        "bend",
+        "fall",
+        "danger_zone",
+        "no_helmet",
+        "drowsy",
+        "unconscious",
+        "hands_off_zone",
+        "hands_stopped",
+        "single_hand_off",
+        "person_left",
+        "hand_near_head",
+        "head_turn",
+        "hand_above_shoulder",
+        "single_foot_lift",
+    }
     for index, rule in enumerate(config["rules"]):
         if not isinstance(rule, dict):
             raise ConfigError(f"rules[{index}] 必须是对象")
@@ -75,9 +90,32 @@ def _validate(config: Dict[str, Any]) -> None:
         if duration < 0 or cooldown < 0:
             raise ConfigError(f"规则 {rule['id']} 的持续时间和冷却时间不能为负数")
 
-        if rule["type"] == "danger_zone":
-            polygon = rule.get("polygon", [])
-            if len(polygon) < 3:
-                raise ConfigError(f"危险区域规则 {rule['id']} 至少需要 3 个顶点")
-            if any(len(point) != 2 or not all(0 <= float(v) <= 1 for v in point) for point in polygon):
-                raise ConfigError(f"危险区域规则 {rule['id']} 的坐标必须是 0～1 的归一化坐标")
+        if rule["type"] in {"danger_zone", "hands_off_zone", "person_left"}:
+            _validate_polygon(rule.get("polygon", []), f"规则 {rule['id']} 的区域")
+
+        if rule["type"] == "hands_off_zone" and "station_polygon" in rule:
+            _validate_polygon(rule.get("station_polygon", []), f"规则 {rule['id']} 的工位区域")
+
+        if rule["type"] == "hands_stopped" and "work_polygon" in rule:
+            _validate_polygon(rule.get("work_polygon", []), f"规则 {rule['id']} 的作业区域")
+
+        if rule["type"] == "single_hand_off":
+            polygons = rule.get("polygons", [])
+            if not isinstance(polygons, list) or len(polygons) < 2:
+                raise ConfigError(f"双手操作位规则 {rule['id']} 至少需要 2 个操作区域")
+            for idx, poly in enumerate(polygons):
+                _validate_polygon(poly, f"规则 {rule['id']} 的操作位[{idx}]")
+            if "station_polygon" in rule:
+                _validate_polygon(rule.get("station_polygon", []), f"规则 {rule['id']} 的工位区域")
+
+
+def _validate_polygon(polygon: Any, label: str) -> None:
+    if not isinstance(polygon, list) or len(polygon) < 3:
+        raise ConfigError(f"{label} 至少需要 3 个顶点")
+    if any(
+        not isinstance(point, (list, tuple))
+        or len(point) != 2
+        or not all(0 <= float(v) <= 1 for v in point)
+        for point in polygon
+    ):
+        raise ConfigError(f"{label} 的坐标必须是 0～1 的归一化坐标")

@@ -54,6 +54,8 @@ class SafetyMonitor:
         self.snapshot_directory = Path(str(alerts["snapshot_directory"]))
         self.save_snapshots = bool(alerts.get("save_snapshots", True))
         self.speaker = Speaker(bool(alerts.get("voice_enabled", True)), int(alerts.get("voice_rate", 190)))
+        self.last_frame_events: list[dict[str, Any]] = []
+        self.last_frame_poses: list[dict[str, Any]] = []
 
     def run(self, max_frames: Optional[int] = None) -> None:
         processed = 0
@@ -98,12 +100,8 @@ class SafetyMonitor:
             self._ppe_objects = self.ppe_detector.detect(frame)
         frame_height, frame_width = frame.shape[:2]
         frame_size = (frame_width, frame_height)
-        alerts = []
-        active_ids = set()
-        for pose in poses:
-            active_ids.add(pose.track_id)
-            alerts.extend(self.engine.evaluate(pose, frame_size, now, self._ppe_objects))
-        self.engine.expire_missing(active_ids, now)
+        alerts = self.engine.evaluate_scene(poses, frame_size, now, self._ppe_objects)
+        alert_track_ids = {alert.track_id for alert in alerts}
 
         annotated = draw_scene(
             frame,
@@ -111,7 +109,9 @@ class SafetyMonitor:
             self.engine.polygons(frame_size),
             self.keypoint_confidence,
             self._ppe_objects,
+            alert_track_ids=alert_track_ids,
         )
+        frame_events: list[dict[str, Any]] = []
         for alert in alerts:
             snapshot = self._save_snapshot(annotated, alert.rule_id) if self.save_snapshots else None
             event_id = self.store.add(self.station, alert, snapshot)
@@ -124,6 +124,46 @@ class SafetyMonitor:
                 alert.details,
             )
             self.speaker.speak(alert.message)
+            frame_events.append(
+                {
+                    "id": event_id,
+                    "station": self.station,
+                    "rule_id": alert.rule_id,
+                    "rule_type": alert.rule_type,
+                    "rule_name": alert.rule_name,
+                    "severity": alert.severity,
+                    "track_id": alert.track_id,
+                    "message": alert.message,
+                    "details": alert.details,
+                }
+            )
+
+        self.last_frame_events = frame_events
+        inv_w = 1.0 / max(1, frame_width)
+        inv_h = 1.0 / max(1, frame_height)
+        self.last_frame_poses = [
+            {
+                "track_id": pose.track_id,
+                "bbox": [
+                    round(pose.bbox[0] * inv_w, 4),
+                    round(pose.bbox[1] * inv_h, 4),
+                    round(pose.bbox[2] * inv_w, 4),
+                    round(pose.bbox[3] * inv_h, 4),
+                ],
+                "has_alert": pose.track_id in alert_track_ids,
+                "wrists": [
+                    {
+                        "name": name,
+                        "x": round(pt.x * inv_w, 4),
+                        "y": round(pt.y * inv_h, 4),
+                    }
+                    for name in ("left_wrist", "right_wrist")
+                    if (pt := pose.keypoints.get(name)) is not None
+                    and pt.confidence >= self.keypoint_confidence
+                ],
+            }
+            for pose in poses
+        ]
 
         if self.preview:
             cv2.imshow(f"Pipeline Safety - {self.station}", annotated)

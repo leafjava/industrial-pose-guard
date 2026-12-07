@@ -4,27 +4,27 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f8fafc">
-    <title>事件中心 · 流水线高危作业</title>
+    <title>事件中心 · {{ camera_name }}</title>
     <link rel="stylesheet" href="/static/safety/design-system.css">
     <link rel="stylesheet" href="/static/safety/console.css">
+    <link rel="stylesheet" href="/static/safety/monitor.css">
 </head>
 <body>
 
 <header class="topbar">
     <div class="topbar-inner">
-        <a href="/" class="back-link">
+        <a href="/safety/" class="back-link">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11.5 6-6 6 6 6"/></svg>
-            返回首页
+            返回概览
         </a>
         <div class="topbar-divider" aria-hidden="true"></div>
         <div class="topbar-title">
             <h1>事件中心</h1>
-            <span>{{ camera_name }} · 实时告警事件流</span>
+            <span>{{ camera_name }} · 告警与提醒留档记录</span>
         </div>
         <div class="topbar-meta">
-            <span class="pill mono">v{{ version }}</span>
-            <div class="pill good">● 在线</div>
-            <a href="/safety/monitor" class="btn btn-ghost btn-sm">实时监测</a>
+            <div class="pill good">● 实时同步</div>
+            <a href="/safety/monitor" class="btn btn-primary btn-sm">实时监测</a>
         </div>
     </div>
 </header>
@@ -33,7 +33,7 @@
 
     <section class="cards">
         <article class="card card-stat">
-            <span class="label">累计告警</span>
+            <span class="label">累计记录</span>
             <strong class="value" id="totalCount">--</strong>
         </article>
         <article class="card card-stat">
@@ -41,19 +41,20 @@
             <strong class="value" id="openCount">--</strong>
         </article>
         <article class="card card-stat">
-            <span class="label">主要风险</span>
+            <span class="label">高频提醒</span>
             <strong class="value value-sm" id="topRisk">--</strong>
         </article>
     </section>
 
     <section class="panel">
         <header class="panel-head">
-            <h2>告警事件</h2>
+            <h2>工位事件记录</h2>
             <div class="filter-bar">
                 <label class="filter-label">
-                    <input type="checkbox" id="onlyOpen" checked />
+                    <input type="checkbox" id="onlyOpen" />
                     仅看待确认
                 </label>
+                <button type="button" id="refreshBtn" class="btn btn-ghost btn-sm">刷新</button>
             </div>
         </header>
 
@@ -63,16 +64,16 @@
                     <tr>
                         <th>时间</th>
                         <th>工位</th>
-                        <th>风险类型</th>
-                        <th>等级</th>
-                        <th>人员</th>
-                        <th>详情</th>
-                        <th>状态</th>
+                        <th>提醒事项与播报</th>
+                        <th>级别</th>
+                        <th>判定依据</th>
+                        <th>抓拍</th>
+                        <th>处理状态</th>
                     </tr>
                 </thead>
                 <tbody id="eventsBody"></tbody>
             </table>
-            <div class="empty" id="emptyState" hidden>暂无告警事件</div>
+            <div class="empty" id="emptyState" hidden>暂无告警记录</div>
         </div>
     </section>
 
@@ -80,10 +81,141 @@
 
 <footer class="foot foot-tight">
     <div class="shell foot-inner">
-        <span class="foot-note">事件原始响应可调用 <code>/safety/api/events?limit=100</code> 与 <code>/safety/api/summary</code>。</span>
+        <span class="foot-note">每条记录均保留工位、规则、级别与判定依据；紧急级别请安排现场人员到场确认。</span>
     </div>
 </footer>
 
-<script src="/static/safety/console-ui.js" defer></script>
+<script>
+(function () {
+  const totalEl = document.getElementById("totalCount");
+  const openEl = document.getElementById("openCount");
+  const topRiskEl = document.getElementById("topRisk");
+  const tbody = document.getElementById("eventsBody");
+  const emptyEl = document.getElementById("emptyState");
+  const onlyOpenEl = document.getElementById("onlyOpen");
+  const refreshBtn = document.getElementById("refreshBtn");
+
+  function escapeHtml(text) {
+    return String(text ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatDetails(details) {
+    if (!details || typeof details !== "object") return "—";
+    const parts = [];
+    if (details.torso_angle !== undefined) parts.push(`躯干倾角 ${details.torso_angle}°`);
+    if (details.body_part === "hand") parts.push("手部进入危险区");
+    else if (details.body_part === "foot") parts.push("脚部进入危险区");
+    else if (details.body_part === "hand_and_foot") parts.push("手脚进入危险区");
+    if (details.occupied_boxes !== undefined && details.required_boxes !== undefined) {
+      parts.push(`操作位到位 ${details.occupied_boxes}/${details.required_boxes}`);
+    }
+    if (details.left_wrist_in_zone === false && details.right_wrist_in_zone === false) {
+      parts.push("双手离开作业区");
+    }
+    if (details.left_wrist_motion !== undefined && details.right_wrist_motion !== undefined) {
+      parts.push("双手持续静止");
+    }
+    if (details.distance_ratio !== undefined) {
+      parts.push(`手部贴近头部（距离比 ${details.distance_ratio}）`);
+    }
+    if (details.reason) parts.push(String(details.reason));
+    if (details.method === "head_without_helmet" || details.method === "explicit_no_helmet") {
+      parts.push("头部未检测到安全帽");
+    }
+    if (details.active_duration !== undefined) {
+      parts.push(`持续 ${details.active_duration} 秒`);
+    }
+    return parts.length ? parts.join(" · ") : JSON.stringify(details);
+  }
+
+  function snapshotFilename(path) {
+    if (!path) return "";
+    const parts = String(path).replace(/\\/g, "/").split("/");
+    return parts[parts.length - 1] || "";
+  }
+
+  async function acknowledgeEvent(eventId, btn) {
+    btn.disabled = true;
+    btn.textContent = "处理中…";
+    try {
+      const resp = await fetch(`/safety/api/events/${encodeURIComponent(eventId)}/acknowledge`, {
+        method: "POST",
+      });
+      if (resp.ok) {
+        await loadAll();
+      } else {
+        btn.disabled = false;
+        btn.textContent = "确认已处理";
+      }
+    } catch (err) {
+      console.warn("确认事件失败：", err);
+      btn.disabled = false;
+      btn.textContent = "确认已处理";
+    }
+  }
+
+  async function loadAll() {
+    try {
+      const [summary, events] = await Promise.all([
+        fetch("/safety/api/summary").then((r) => r.json()),
+        fetch("/safety/api/events?limit=100").then((r) => r.json()),
+      ]);
+      totalEl.textContent = summary?.total ?? 0;
+      openEl.textContent = summary?.unacknowledged ?? 0;
+      const top = summary?.by_rule?.[0];
+      topRiskEl.textContent = top ? `${top.name}（${top.count} 次）` : "暂无";
+
+      const onlyOpen = onlyOpenEl.checked;
+      const filtered = (Array.isArray(events) ? events : []).filter((item) => !onlyOpen || !item.acknowledged);
+
+      tbody.innerHTML = "";
+      if (filtered.length === 0) {
+        emptyEl.hidden = false;
+        return;
+      }
+      emptyEl.hidden = true;
+
+      for (const item of filtered) {
+        const tr = document.createElement("tr");
+        const severity = item.severity || "high";
+        const levelText = severity === "critical" ? "紧急到场" : "当场提醒";
+        const timeStr = item.created_at ? new Date(item.created_at).toLocaleString() : "—";
+        const snap = snapshotFilename(item.snapshot_path);
+        const snapHtml = snap
+          ? `<a class="foot-link" href="/safety/snapshots/${encodeURIComponent(snap)}" target="_blank">查看抓拍</a>`
+          : `<span class="muted">—</span>`;
+        const actionHtml = item.acknowledged
+          ? `<span class="pill good">已确认</span>`
+          : `<button type="button" class="btn btn-ghost btn-sm ack-btn" data-id="${escapeHtml(item.id)}">确认已处理</button>`;
+
+        tr.innerHTML =
+          `<td class="mono">${escapeHtml(timeStr)}</td>` +
+          `<td><strong>${escapeHtml(item.station || "—")}</strong></td>` +
+          `<td><div><strong>${escapeHtml(item.rule_name || item.rule_id)}</strong></div><div class="muted">${escapeHtml(item.message || "")}</div></td>` +
+          `<td><span class="badge badge-${escapeHtml(severity)}">${levelText}</span></td>` +
+          `<td>${escapeHtml(formatDetails(item.details))}</td>` +
+          `<td>${snapHtml}</td>` +
+          `<td>${actionHtml}</td>`;
+        tbody.appendChild(tr);
+      }
+
+      tbody.querySelectorAll(".ack-btn").forEach((btn) => {
+        btn.addEventListener("click", () => acknowledgeEvent(btn.dataset.id, btn));
+      });
+    } catch (err) {
+      console.warn("加载事件记录失败：", err);
+    }
+  }
+
+  onlyOpenEl.addEventListener("change", loadAll);
+  refreshBtn.addEventListener("click", loadAll);
+  loadAll();
+  setInterval(loadAll, 5000);
+})();
+</script>
 </body>
 </html>

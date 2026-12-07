@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "productNameZh": "",
+    "productNameEn": "Industrial Pose Guard",
+    "team": "",
+    "track": "",
+    "maxDurationSec": 125,
+    "alertTag": "【警报】",
+    "narration": "tts-male",
+    "resolution": "1920x1080",
+    "fps": 30,
+    "logo": "logo.png"
+  },
+  "shots": [
+    { "id": "S01", "required": true,  "kind": "action", "sources": ["cam2", "screen"], "rule": "excessive_bend",           "storyboard": [1, 6], "speaker": "请注意，搬运姿势不规范，请屈膝并保持背部挺直", "pattern": "S01_bend_{source}_take*.mp4" },
+    { "id": "S02", "required": true,  "kind": "action", "sources": ["cam2", "screen"], "rule": "missing_safety_helmet",    "storyboard": [6],    "speaker": "请注意，请立即正确佩戴安全头盔", "pattern": "S02_helmet_{source}_take*.mp4" },
+    { "id": "S03", "required": true,  "kind": "action", "sources": ["cam2", "screen"], "rule": "danger_zone_entry",        "storyboard": [6],    "speaker": "危险区域，请立即停止并撤离", "pattern": "S03_danger_{source}_take*.mp4" },
+    { "id": "S04", "required": true,  "kind": "action", "sources": ["cam2", "screen"], "rule": "hands_left_work_zone",     "storyboard": [6],    "speaker": "请注意，双手已离开作业区，请把手放回工位", "pattern": "S04_hands_{source}_take*.mp4" },
+    { "id": "S05", "required": true,  "kind": "action", "sources": ["cam2", "screen"], "rule": ["fall_detected", "possible_unconsciousness"], "storyboard": [7], "speaker": "检测到人员疑似跌倒，请立即检查 / 检测到人员倒地后持续静止，疑似晕倒，请立即救援", "pattern": "S05_fall_{source}_take*.mp4" },
+    { "id": "S06", "required": true,  "kind": "action", "sources": ["cam2", "screen"], "rule": null,                       "storyboard": [7, 8], "speaker": null, "pattern": "S06_ack_{source}_take*.mp4" },
+    { "id": "S07", "required": false, "kind": "action", "sources": ["cam2", "screen"], "rule": "hand_near_head",           "storyboard": [6],    "speaker": "请注意，检测到手部贴近头部，请放下物品并回到作业", "pattern": "S07_phone_{source}_take*.mp4" },
+    { "id": "S08", "required": false, "kind": "action", "sources": ["cam2", "screen"], "rule": "person_left_station",      "storyboard": [6],    "speaker": "请注意，人员已离开工位", "pattern": "S08_leave_{source}_take*.mp4" },
+
+    { "id": "T01", "required": true,  "kind": "talk", "sources": ["talk"], "storyboard": [3],  "line": "工位上的伤，大多发生在没人盯着的那几十秒。巡检走过来，往往已经晚了。", "pattern": "T01_pain_talk_take*.mp4" },
+    { "id": "T02", "required": true,  "kind": "talk", "sources": ["talk"], "storyboard": [5],  "line": "现场只要一台摄像头、一只喇叭。模型和规则都在我们这边，老板不用配任何东西。", "pattern": "T02_setup_talk_take*.mp4" },
+    { "id": "T03", "required": true,  "kind": "talk", "sources": ["talk"], "storyboard": [10], "line": "它不替代安全员。它只负责一件事：不对，就当场喊出来，并且留下记录。", "pattern": "T03_outro_talk_take*.mp4" },
+
+    { "id": "B01", "required": true, "kind": "broll", "sources": ["cam2"], "pattern": "B01_wide.mp4" },
+    { "id": "B02", "required": true, "kind": "broll", "sources": ["cam2"], "pattern": "B02_camera.mp4" },
+    { "id": "B03", "required": true, "kind": "broll", "sources": ["cam2"], "pattern": "B03_speaker.mp4" },
+    { "id": "B04", "required": true, "kind": "broll", "sources": ["cam2"], "pattern": "B04_hands.mp4" },
+
+    { "id": "N01", "required": true, "kind": "roomtone", "sources": ["cam2"], "pattern": "N01_roomtone.mp4" }
+  ],
+  "generated": [
+    { "id": "G01", "storyboard": [4], "name": "六层架构爆炸图", "tool": "three.js" },
+    { "id": "G02", "storyboard": [5], "name": "工位工程蓝图（三视图）", "tool": "three.js" },
+    { "id": "G03", "storyboard": [8], "name": "/safety/events 事件确认录屏", "tool": "playwright" },
+    { "id": "G04", "storyboard": [9], "name": "Agent JSON 接口录屏", "tool": "playwright" },
+    { "id": "G05", "storyboard": [2, 10], "name": "片名卡 / 片尾", "tool": "remotion" },
+    { "id": "G06", "storyboard": "all", "name": "中英双语字幕黑条", "tool": "remotion" }
+  ]
+}

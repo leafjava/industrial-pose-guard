@@ -74,6 +74,14 @@ class Alert:
     details: Dict[str, object] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class ZoneOverlay:
+    role: str
+    label: str
+    points: List[Tuple[float, float]]
+    rule_id: str = ""
+
+
 @dataclass
 class FrameAnalysis:
     poses: List[PersonPose]

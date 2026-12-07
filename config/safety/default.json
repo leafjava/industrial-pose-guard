@@ -69,7 +69,7 @@
       "id": "possible_drowsiness",
       "type": "drowsy",
       "enabled": true,
-      "name": "疑似睡着",
+      "name": "长时间低头静止",
       "severity": "high",
       "head_drop_ratio": -0.08,
       "motion_threshold_ratio": 0.012,
@@ -96,11 +96,117 @@
       "enabled": true,
       "name": "进入危险区域",
       "severity": "critical",
+      "zone_label": "危险区",
       "polygon": [[0.72, 0.12], [0.98, 0.12], [0.98, 0.92], [0.72, 0.92]],
       "keypoints": ["left_wrist", "right_wrist", "left_ankle", "right_ankle"],
       "duration_seconds": 0.35,
       "cooldown_seconds": 6.0,
-      "message": "危险区域，请立即停止并撤离"
+      "message": "危险区域，请立即停止并撤离",
+      "hand_message": "请注意，手已进入危险区域，请立即停止并撤离",
+      "foot_message": "请注意，脚已进入危险区域，请立即停止并撤离"
+    },
+    {
+      "id": "hands_left_work_zone",
+      "type": "hands_off_zone",
+      "enabled": true,
+      "name": "双手离开作业区",
+      "severity": "high",
+      "zone_label": "作业区",
+      "polygon": [[0.20, 0.20], [0.62, 0.20], [0.62, 0.80], [0.20, 0.80]],
+      "station_polygon": [[0.20, 0.20], [0.62, 0.20], [0.62, 0.80], [0.20, 0.80]],
+      "max_torso_angle": 40.0,
+      "duration_seconds": 2.0,
+      "cooldown_seconds": 8.0,
+      "message": "请注意，双手已离开作业区，请把手放回工位"
+    },
+    {
+      "id": "hands_stopped_moving",
+      "type": "hands_stopped",
+      "enabled": true,
+      "name": "作业节拍中断",
+      "severity": "high",
+      "work_polygon": [[0.20, 0.20], [0.62, 0.20], [0.62, 0.80], [0.20, 0.80]],
+      "max_torso_angle": 30.0,
+      "motion_threshold_ratio": 0.015,
+      "duration_seconds": 3.0,
+      "cooldown_seconds": 8.0,
+      "message": "请注意，双手动作已停止，请恢复作业节拍"
+    },
+    {
+      "id": "single_hand_off_station",
+      "type": "single_hand_off",
+      "enabled": true,
+      "name": "单手脱离操作位",
+      "severity": "high",
+      "zone_labels": ["左手操作位", "右手操作位"],
+      "polygons": [
+        [[0.25, 0.44], [0.39, 0.44], [0.39, 0.66], [0.25, 0.66]],
+        [[0.43, 0.44], [0.57, 0.44], [0.57, 0.66], [0.43, 0.66]]
+      ],
+      "station_polygon": [[0.20, 0.20], [0.62, 0.20], [0.62, 0.80], [0.20, 0.80]],
+      "max_torso_angle": 40.0,
+      "duration_seconds": 1.5,
+      "cooldown_seconds": 8.0,
+      "message": "请注意，双手操作位缺少一只手，请双手回到操作位"
+    },
+    {
+      "id": "person_left_station",
+      "type": "person_left",
+      "enabled": true,
+      "name": "人员离开工位",
+      "severity": "high",
+      "zone_label": "作业区",
+      "polygon": [[0.20, 0.20], [0.62, 0.20], [0.62, 0.80], [0.20, 0.80]],
+      "require_prior_presence": true,
+      "duration_seconds": 1.5,
+      "cooldown_seconds": 8.0,
+      "message": "请注意，人员已离开工位"
+    },
+    {
+      "id": "hand_near_head",
+      "type": "hand_near_head",
+      "enabled": true,
+      "name": "手部贴近头部",
+      "severity": "high",
+      "distance_shoulder_ratio": 0.38,
+      "duration_seconds": 1.5,
+      "cooldown_seconds": 8.0,
+      "message": "请注意，检测到手部贴近头部，请放下物品并回到作业"
+    },
+    {
+      "id": "head_turned_away",
+      "type": "head_turn",
+      "enabled": false,
+      "name": "视线离开作业方向",
+      "severity": "high",
+      "max_torso_angle": 25.0,
+      "yaw_offset_ratio": 0.28,
+      "duration_seconds": 2.0,
+      "cooldown_seconds": 8.0,
+      "message": "请注意，视线离开作业方向，请面向工位"
+    },
+    {
+      "id": "hand_above_shoulder",
+      "type": "hand_above_shoulder",
+      "enabled": false,
+      "name": "手臂进入上方区域",
+      "severity": "high",
+      "above_shoulder_ratio": 0.25,
+      "duration_seconds": 1.5,
+      "cooldown_seconds": 8.0,
+      "message": "请注意，手臂进入上方区域，请放下手臂"
+    },
+    {
+      "id": "single_foot_off_ground",
+      "type": "single_foot_lift",
+      "enabled": false,
+      "name": "单脚离地",
+      "severity": "high",
+      "max_torso_angle": 30.0,
+      "lift_height_ratio": 0.07,
+      "duration_seconds": 1.5,
+      "cooldown_seconds": 8.0,
+      "message": "请注意，单脚离地，请双脚站稳"
     }
   ]
 }
